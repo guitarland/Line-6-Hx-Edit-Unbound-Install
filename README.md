@@ -92,5 +92,6 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
 
 ## Credits &amp; Legal Notices
 
-* Built upon **HX Edit Unbound** (`Suddl3/hx-edit-unbound`), **HX Unbound Floor** (`savedadodo` / `Suddl3/hx-unbound-floor`), **hx-stomp-nam-lite** (`nocaseguy`), and the converter/port by Andrei Eronin (`andreidevs/helix-lt-nam`, `andreidevs/hx-edit-nam`).
+* Built upon [**HX Edit Unbound**](https://github.com/Suddl3/hx-edit-unbound) ([`Suddl3/hx-edit-unbound`](https://github.com/Suddl3/hx-edit-unbound)), [**HX Unbound Floor**](https://github.com/Suddl3/hx-unbound-floor) ([`savedadodo`](https://github.com/savedadodo) / [`Suddl3/hx-unbound-floor`](https://github.com/Suddl3/hx-unbound-floor)), [**`hx-stomp-nam-lite`**](https://github.com/nocaseguy/hx-stomp-nam-lite) ([`nocaseguy`](https://github.com/nocaseguy)), and the converter/port by [**Andrei Eronin**](https://github.com/andreidevs) ([`andreidevs/helix-lt-nam`](https://github.com/andreidevs/helix-lt-nam), [`andreidevs/hx-edit-nam`](https://github.com/andreidevs/hx-edit-nam)).
+* Also credits [**Neural Amp Modeler**](https://github.com/sdatkinson/neural-amp-modeler) by Steven Atkinson.
 * **Line 6, Helix, and HX Edit** are trademarks of Yamaha Guitar Group. No proprietary Line 6 installers, firmware files, or personal API keys are distributed in this repository.
