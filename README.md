@@ -21,6 +21,11 @@
   <img src="images/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
 </p>
 
+<p align="center">
+  <img src="images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
+  <em>Built-in functional Tuner in the top bar (listening on Line 6 Helix USB audio input)</em>
+</p>
+
 ---
 
 ## Repository Structure
