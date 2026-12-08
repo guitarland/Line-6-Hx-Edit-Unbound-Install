@@ -18,7 +18,7 @@
 > **New in this release — Functional Built-in Tuner:** This version adds a working **Tuner** directly in the top bar of HX Edit Unbound (listening over your Helix Floor USB audio input on Windows, or Web Audio input in the offline Workbench browser mode), alongside Workbench, Focus Mode, NAM Library, TONE3000, Art Packs, and Level Presets.
 
 <p align="center">
-  <img src="images/picker-showcase.png" alt="HX Edit Unbound Workbench with NAM captures" width="900">
+  <img src="images/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
 </p>
 
 ---
