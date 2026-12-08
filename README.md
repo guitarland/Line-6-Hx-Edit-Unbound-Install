@@ -9,6 +9,15 @@
 </p>
 
 <p align="center">
+  Custom firmware for the Line 6 Helix Floor (3.80.0), built by patching your own copy of Line 6's stock firmware file on your own computer. Part of the <a href="https://github.com/Suddl3/hx-unbound">HX Unbound</a> community.<br>
+  <a href="https://suddl3.github.io/hx-unbound-floor/floor-web/">Open the firmware builder</a> (Chrome or Edge, on a computer).
+</p>
+
+> **Warning:** Unofficial and experimental. Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Installing modified firmware is at your own risk and may void your warranty. No firmware is distributed here, and a built file must never be shared. Rehearse the [recovery](https://github.com/Suddl3/hx-unbound-floor/blob/main/helix-floor/README.md#install-and-recovery) before you install anything.
+
+> **New in this release — Functional Built-in Tuner:** This version adds a working **Tuner** directly in the top bar of HX Edit Unbound (listening over your Helix Floor USB audio input on Windows, or Web Audio input in the offline Workbench browser mode), alongside Workbench, Focus Mode, NAM Library, TONE3000, Art Packs, and Level Presets.
+
+<p align="center">
   <img src="images/picker-showcase.png" alt="HX Edit Unbound Workbench with NAM captures" width="900">
 </p>
 
@@ -49,28 +58,35 @@
 
 ## Quick Start
 
-### 1. Windows (`windows/`)
-1. Install official **Line 6 HX Edit 3.82** and **Python 3.10+ (64-bit)**.
-2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.exe`), or set up directly from [`windows/`](windows/) in PowerShell:
+### 1. Required First Step: Build &amp; Flash the Custom Helix Floor Firmware (3.80.0)
+Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus View, and Floor Art Packs):
+1. Download the official Line 6 stock firmware file **`Helix_Floor_v3.80.0_0x7d01f5efb.hxf`** from Line 6 (`line6.com/software`).
+2. Rebuild/patch your own copy of `Helix_Floor_v3.80.0_0x7d01f5efb.hxf` using the [HX Unbound Floor firmware builder](https://suddl3.github.io/hx-unbound-floor/floor-web/) (`https://suddl3.github.io/hx-unbound-floor/floor-web/` in Chrome or Edge on a computer) so **HX Edit Unbound** can run with full hardware support.
+3. Rehearse the [recovery procedure](https://github.com/Suddl3/hx-unbound-floor/blob/main/helix-floor/README.md#install-and-recovery), then flash your built `.hxf` onto the Helix Floor with Line 6 Updater (keep the generated `.live.json` file if you plan to send Art Packs / Focus View artwork to your Floor).
+4. Once installed, this release also gives you the newly added **functional Tuner** inside HX Edit Unbound.
+
+### 2. Windows (`windows/`)
+1. Install official **Line 6 HX Edit 3.82** (with Line 6 USB driver). *(If running from source scripts instead of the compiled installer, also install **Python 3.10+ 64-bit**.)*
+2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.exe` / `HX-Edit-Unbound-Setup.zip`), or set up directly from [`windows/`](windows/) in PowerShell:
    ```powershell
    cd windows
    .\setup.ps1
    .\start.ps1
    ```
 3. Manuals:
-   * English: [`windows/docs/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/HX-Edit-Unbound-Manual-EN.pdf)
-   * French (FR): [`windows/docs/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/HX-Edit-Unbound-Manual-FR.pdf)
+   * English: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf)
+   * French (FR): [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
 
-### 2. macOS (`macos/`) &mdash; Experimental / Partial Compatibility
+### 3. macOS (`macos/`) &mdash; Experimental / Partial Compatibility
 1. Install official **Line 6 HX Edit 3.82** (`/Applications/Line6/HX Edit.app`) and **Python 3.10+**.
-2. Extract the macOS setup archive from **Releases** (or copy [`macos/`](macos/)), then **Right-click &rarr; Open** `Installer HX Edit Unbound.command`, or run in Terminal:
+2. Extract the macOS setup archive from **Releases** (`HX-Edit-Unbound-Setup-macOS.zip`) or copy [`macos/`](macos/), then **Right-click &rarr; Open** `Installer HX Edit Unbound.command`, or run in Terminal:
    ```bash
    cd macos
    bash macos/setup-macos.sh
    ```
-3. See [`macos/README-MACOS.md`](macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench works on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
-   * English: [`macos/docs/HX-Edit-Unbound-Manual-macOS-EN.pdf`](macos/docs/HX-Edit-Unbound-Manual-macOS-EN.pdf)
-   * French (FR): [`macos/docs/HX-Edit-Unbound-Manual-macOS-FR.pdf`](macos/docs/HX-Edit-Unbound-Manual-macOS-FR.pdf)
+3. See [`macos/README-MACOS.md`](macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench and its browser Tuner work on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
+   * English: [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
+   * French (FR): [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
 
 ---
 

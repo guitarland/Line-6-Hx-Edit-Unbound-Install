@@ -7,8 +7,8 @@ This folder is **100% standalone** and provides everything needed to install, ru
 * `Installer HX Edit Unbound.command`: Double-clickable interactive macOS installer (English / French).
 * `Desinstaller HX Edit Unbound.command`: Double-clickable macOS uninstaller (keeps `~/Library/Application Support/HX Edit NAM`).
 * `macos/`: Core scripts (`setup-macos.sh`, `start-macos.sh`, `demo-workbench-macos.sh`, `install-nam-training-macos.sh`, `uninstall-macos.sh`, `build-macos-dmg.sh`).
-* `docs/HX-Edit-Unbound-Manual-macOS-EN.pdf`: Complete macOS manual in English (setup, usage, compatibility matrix &amp; limitations).
-* `docs/HX-Edit-Unbound-Manual-macOS-FR.pdf`: Complete macOS manual in French (FR).
+* `docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`: Complete macOS manual in English (setup, usage, compatibility matrix &amp; limitations).
+* `docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`: Complete macOS manual in French (FR).
 * `build-installer-mac.ps1`: Windows PowerShell packager to build `dist\HX-Edit-Unbound-Setup-macOS.zip` (preserving `LF` endings and POSIX `0755` permissions).
 
 ## Installing on macOS
