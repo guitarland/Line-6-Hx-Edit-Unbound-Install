@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>HX Edit Unbound - Manuel complet d'installation et d'utilisation</title>
+<link rel="stylesheet" href="guide-style.css">
+</head>
+<body>
+
+<section class="cover">
+  <h1>HX Edit Unbound</h1>
+  <p class="sub">Manuel complet d'installation et d'utilisation</p>
+  <p>Installeur Windows 1.0.0 &middot; décembre 2026 &middot; édition française</p>
+  <img src="../screenshots/picker-showcase.png" alt="Le Workbench avec le sélecteur de blocs ouvert sur les captures NAM">
+  <p class="note">Version de test pour Windows. Elle a fonctionné sur un seul Helix Floor avec le firmware HX Unbound Floor. Non testé : firmware Floor d'origine, firmware NAM Pedal, Windows 10, autres Helix.</p>
+</section>
+
+<section class="toc">
+<h2>Sommaire</h2>
+<p class="p">Partie A. Présentation</p>
+<ol>
+<li>Ce qu'est HX Edit Unbound</li>
+<li>Compatibilité et état des tests</li>
+<li>Prérequis</li>
+<li>Firmware : ce qui est inclus et ce qui ne l'est pas</li>
+</ol>
+<p class="p">Partie B. Installation</p>
+<ol start="5">
+<li>L'installeur, pas à pas</li>
+<li>Installation silencieuse, mise à jour, désinstallation</li>
+<li>Ce qui est installé et où</li>
+<li>Premier lancement</li>
+<li>Clé TONE3000</li>
+<li>Moteur de conversion NAM facultatif</li>
+</ol>
+<p class="p">Partie C. Utilisation de l'éditeur</p>
+<ol start="11">
+<li>La fenêtre en un coup d'œil</li>
+<li>Les quatre dispositions et le menu des dispositions</li>
+<li>Presets, snapshots, enregistrement, Annuler</li>
+<li>Éditer la chaîne de signal</li>
+<li>Captures NAM et bibliothèque</li>
+<li>Versions de captures : Pedal, Light, Lighter</li>
+<li>TONE3000</li>
+<li>Mode Focus et Floor look</li>
+<li>Art packs et Update your Floor</li>
+<li>Presets de niveau</li>
+<li>Indicateur DSP</li>
+<li>Accordeur</li>
+<li>En quoi Classic diffère du HX Edit d'origine</li>
+</ol>
+<p class="p">Partie D. Référence</p>
+<ol start="24">
+<li>Raccourcis clavier</li>
+<li>Options de lancement et démo hors ligne</li>
+<li>Fichiers, réglages et sauvegardes</li>
+<li>Dépannage</li>
+<li>Limites connues</li>
+<li>Historique des versions</li>
+<li>Crédits et mentions légales</li>
+<li>Glossaire</li>
+</ol>
+</section>
+
+<h2 class="part">Partie A. Présentation</h2>
+
+<h2>1. Ce qu'est HX Edit Unbound</h2>
+<p>HX Edit Unbound est le <b>HX Edit 3.82</b> de Line 6 pour le Helix Floor, avec un éditeur moderne construit par-dessus : le <b>Workbench</b>. Il garde tout ce que fait HX Edit et ajoute :</p>
+<ul>
+<li>une <b>bibliothèque de captures NAM</b> avec une image de matériel pour chaque capture, des filtres, des emplacements et des versions ;</li>
+<li>la navigation <b>TONE3000</b>, avec écoute sur un bloc NAM de votre preset ;</li>
+<li><b>quatre dispositions</b> (Workbench, Classic+, Rig on stage, Classic) et le <b>mode Focus</b> ;</li>
+<li><b>Floor look</b> et <b>Art packs</b> : les mêmes images de matériel et scènes dans l'éditeur et sur le Floor lui-même ;</li>
+<li>des <b>presets de niveau</b> : ramener presets et snapshots au même niveau de sortie ;</li>
+<li>un <b>indicateur DSP</b>, pour n'ajouter un bloc que là où il y a de la place ;</li>
+<li>un <b>accordeur</b> ;</li>
+<li>un sélecteur de blocs unique, le glisser-déposer sur la chaîne, et quelques protections (protection des emplacements, verrou de modèle).</li>
+</ul>
+<p>Il est conçu pour le <b>firmware HX Unbound Floor</b>, qui ajoute au Floor les blocs NAM (Neural Amp Modeler).</p>
+<div class="ok"><b>HX Edit n'est jamais copié dans ce paquet ni modifié sur le disque.</b> Chaque lancement crée sa propre copie de travail à partir de <i>votre</i> HX Edit installé. Vos presets et le Floor ne changent que lorsque vous le demandez, exactement comme avec HX Edit.</div>
+
+<h2>2. Compatibilité et état des tests</h2>
+<table>
+<tr><th>Testé</th><th>Non testé</th></tr>
+<tr><td>
+Un Helix Floor avec le firmware HX Unbound Floor (NAM A2 Lite), Windows 11 : les quatre dispositions et le mode Focus ; le sélecteur de blocs ; Annuler et Rétablir ; les snapshots ; l'écoute et le chargement TONE3000 ; la bibliothèque NAM ; un scan de niveau ; une installation neuve et le démarrage ; Art packs et Update your Floor (520 images, 25 scènes et 108 images de captures envoyées à un Floor) ; l'accordeur à l'écoute de l'entrée USB du Floor.
+</td><td>
+Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatiques seulement) ; Windows 10 ; autres Helix ; un PC auquel il manque des prérequis (les messages ont été lus, pas vus).
+</td></tr>
+</table>
+<p>La suite automatique compte 1 154 tests réussis (28 ignorés). Elle ne remplace pas un essai sur un Floor. Ce sont les essais d'une seule personne sur un seul appareil : considérez ceci comme une version de test, gardez vos presets sauvegardés et essayez d'abord les nouvelles actions sur un preset de réserve.</p>
+
+<h2>3. Prérequis</h2>
+<table>
+<tr><th>Élément</th><th>Prérequis</th></tr>
+<tr><td>Ordinateur</td><td>Windows 10 ou 11, 64 bits. Aucun droit administrateur n'est nécessaire pour installer ou utiliser.</td></tr>
+<tr><td>HX Edit</td><td>Le <b>HX Edit 3.82</b> officiel avec son pilote Line 6, installé dans son dossier habituel (<code>C:\Program Files (x86)\Line6\HX Edit</code>). À télécharger chez Line 6 ; il ne fait pas partie de ce paquet.</td></tr>
+<tr><td>WebView2 Runtime</td><td>Déjà inclus dans Windows 11. Sous Windows 10, il vient avec Microsoft Edge.</td></tr>
+<tr><td>Helix Floor</td><td>Branché en USB. Firmware HX Unbound Floor pour tout ce qui touche un bloc NAM (section 4).</td></tr>
+<tr><td>Espace disque</td><td>Environ 100 Mo à télécharger pour l'installeur ; environ 300 Mo installés, plus environ 70 Mo de copies de travail de HX Edit créées au lancement. Les Art packs ajoutent 36 Mo (images de captures) et 246 à 247 Mo (images « real gear »). Le moteur de conversion facultatif demande environ 1,4 Go.</td></tr>
+<tr><td>Internet</td><td>Seulement pour le moteur de conversion facultatif, les Art packs facultatifs et la navigation TONE3000.</td></tr>
+<tr><td>Facultatif</td><td>Un compte TONE3000 et sa <b>clé publique</b> (TONE3000, Settings, API Keys).</td></tr>
+</table>
+
+<h2>4. Firmware : ce qui est inclus et ce qui ne l'est pas</h2>
+<p><b>Ce paquet ne contient aucun firmware.</b> Ni le firmware Line 6 ni le firmware HX Unbound Floor ne sont distribués avec l'installeur ou ce manuel, et l'éditeur ne flashe ni ne modifie jamais le firmware de votre Floor.</p>
+<table>
+<tr><th>Demande le firmware HX Unbound Floor</th><th>Devrait fonctionner avec le firmware d'origine (non testé)</th></tr>
+<tr><td>Tout ce qui touche un bloc NAM : la bibliothèque NAM et ses emplacements, l'écoute et le chargement TONE3000, les captures NAM dans le sélecteur, les images de captures sur le Floor, Art packs et Update your Floor.</td><td>Les quatre dispositions, l'édition des blocs d'origine, le mode Focus, les presets de niveau, l'indicateur DSP, l'accordeur.</td></tr>
+</table>
+<p>Sur un Floor d'origine, n'ajoutez pas de bloc NAM : le firmware d'origine n'en a pas.</p>
+<h3>Obtenir le firmware</h3>
+<p>Le firmware est l'œuvre de son auteur (savedadodo, projet <b>HX Unbound Floor</b>, <code>github.com/Suddl3/hx-unbound-floor</code>). Suivez les instructions de ce projet : il propose un générateur de firmware, et la construction vous donne un fichier de firmware et un petit <b>fichier développeur (<code>.live.json</code>)</b>. Le flashage se fait avec l'outil de mise à jour de Line 6, sous votre responsabilité.</p>
+<div class="warn">Pour <b>Art packs</b> et <b>Update your Floor</b>, il faut un firmware construit avec <b>DSP meter and Focus View</b> et le fichier <code>.live.json</code> correspondant. Sans eux l'éditeur fonctionne quand même, mais les images ne peuvent pas être envoyées au Floor.</div>
+
+<h2 class="part">Partie B. Installation</h2>
+
+<h2>5. L'installeur, pas à pas</h2>
+<ol>
+<li><b>Récupérez l'installeur</b> : <code>HX-Edit-Unbound-Setup-Inno.exe</code> (environ 100 Mo), depuis la page Releases du projet.</li>
+<li><b>Installez d'abord le HX Edit 3.82 officiel</b> si ce n'est pas fait, avec le pilote Line 6, et lancez-le une fois avec le Floor branché pour vérifier qu'il le voit. Puis fermez-le.</li>
+<li><b>Lancez l'installeur.</b> Il n'est pas signé : Windows SmartScreen peut afficher un avertissement. Si vous faites confiance à la source, choisissez <i>Informations complémentaires</i>, puis <i>Exécuter quand même</i>.</li>
+<li><b>Langue</b> : français ou anglais (cela ne change que les textes de l'installeur).</li>
+<li><b>Dossier</b> : gardez celui par défaut, <code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code>. L'installation est par utilisateur : pas de demande d'administrateur.</li>
+<li><b>Raccourcis</b> : <i>Créer un raccourci sur le Bureau</i> et <i>Créer un raccourci dans le menu Démarrer</i> sont cochés par défaut.</li>
+<li><b>Module facultatif (décoché par défaut)</b> : <i>Installer le moteur de conversion NAM</i>. Il télécharge plusieurs centaines de Mo depuis Internet (PyTorch pour CPU, SciPy et l'entraîneur NAM). Ne le cochez que si vous voulez créer des versions allégées de captures sur ce PC (section 16). Vous pourrez l'ajouter plus tard en relançant l'installeur, ou l'éditeur propose lui-même les mêmes outils la première fois que vous utilisez <i>Make a lighter version</i>.</li>
+<li><b>Installer.</b> Cela prend quelques minutes : l'installeur embarque son propre environnement Python et les fichiers de l'éditeur.</li>
+<li><b>Terminer</b> : cochez <i>Démarrer HX Edit Unbound</i> pour le lancer tout de suite.</li>
+</ol>
+<div class="warn"><b>Fermez HX Edit</b> (et toute autre fenêtre HX Edit Unbound) avant d'installer ou de mettre à jour. HX Edit détient l'unique lien USB du Floor.</div>
+
+<h2>6. Installation silencieuse, mise à jour, désinstallation</h2>
+<h3>Installation silencieuse</h3>
+<pre>HX-Edit-Unbound-Setup-Inno.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=C:\Users\VOUS\AppData\Local\Programs\HX Edit Unbound"</pre>
+<p>Mettez tout l'argument <code>/DIR=...</code> entre guillemets : le chemin contient des espaces. Sans guillemets, l'installeur ne lit que la partie avant le premier espace et s'installe dans le mauvais dossier. Ajoutez <code>/LOG=C:\chemin\setup.log</code> pour garder un journal d'installation.</p>
+<h3>Mise à jour</h3>
+<p>Fermez HX Edit Unbound, puis lancez le nouvel installeur par-dessus l'ancien. Les fichiers du programme sont remplacés ; votre bibliothèque, vos captures, vos images et vos réglages dans <code>%LOCALAPPDATA%\HX Edit NAM</code> sont conservés.</p>
+<h3>Désinstallation</h3>
+<p>Paramètres Windows, Applications, <i>HX Edit Unbound</i>, Désinstaller. Cela ne retire que le programme : vos données dans <code>%LOCALAPPDATA%\HX Edit NAM</code> restent (supprimez ce dossier vous-même pour repartir de zéro). La désinstallation ne touche ni le HX Edit officiel, ni vos presets, ni le Floor.</p>
+
+<h2>7. Ce qui est installé et où</h2>
+<table>
+<tr><th>Chemin</th><th>Contenu</th></tr>
+<tr><td><code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code></td><td>Le programme : <code>HX-Edit-Unbound.exe</code> (le lanceur), <code>start.ps1</code>, <code>demo-workbench.ps1</code>, <code>setup.ps1</code>, <code>install-nam-training.ps1</code>, <code>README.md</code>.</td></tr>
+<tr><td>&hellip;\src</td><td>Le code de l'éditeur et ses images.</td></tr>
+<tr><td>&hellip;\.venv</td><td>L'environnement Python de l'éditeur (Frida, MessagePack, NumPy et les autres).</td></tr>
+<tr><td>&hellip;\helix-lt-nam</td><td>Le convertisseur NAM, d'Andrei Eronin.</td></tr>
+<tr><td>&hellip;\hx-unbound-floor</td><td>Les outils Floor utilisés pour lire et envoyer les images.</td></tr>
+<tr><td><code>%LOCALAPPDATA%\HX Edit NAM</code></td><td>Vos données : bibliothèque, captures, réglages, Art packs, traces (section 26).</td></tr>
+<tr><td>Bureau et menu Démarrer</td><td>Les raccourcis que vous avez choisis.</td></tr>
+</table>
+
+<h2>8. Premier lancement</h2>
+<ol>
+<li>Branchez le Helix Floor en USB et allumez-le. Attendez une minute s'il vient de démarrer.</li>
+<li>Vérifiez qu'aucun autre HX Edit n'est ouvert, puis lancez <b>HX Edit Unbound</b> depuis le raccourci. Il démarre le profil Unbound complet : images des modèles, navigation, catégories NAM, mode Focus, TONE3000 et Workbench. Le démarrage prend environ 8 secondes, comme celui de HX Edit une fois le Floor connecté.</li>
+<li>La fenêtre s'intitule <b>HX Edit Unbound</b>, avec sa propre icône violet-turquoise, pour la distinguer d'un HX Edit d'origine. Le Workbench est la première disposition ; l'éditeur s'ouvre ensuite dans la dernière que vous avez utilisée.</li>
+<li><b>La première ouverture de la Bibliothèque</b> lit une fois chaque emplacement User IR occupé du Floor (environ une demi-seconde chacun). Les lancements suivants ne relisent que les emplacements dont le nom a changé. Une capture présente sur le Floor mais pas encore dans la bibliothèque du PC apparaît comme <i>IR slot n</i> jusqu'à l'import de son fichier <code>.nam</code>.</li>
+<li>TONE3000 s'ouvre sur sa page de connexion la première fois : connectez-vous avec votre propre compte.</li>
+<li>Si le Floor n'a pas répondu au démarrage de l'éditeur (fréquent dans la minute qui suit son allumage), une ligne indique que l'éditeur utilise les derniers réglages de firmware connus ou des réglages de base : relancez l'éditeur dans une minute.</li>
+</ol>
+<p>Lancer l'éditeur alors qu'il tourne déjà ramène la fenêtre ouverte au premier plan au lieu de démarrer un second lancement.</p>
+
+<h2>9. Clé TONE3000</h2>
+<p>Parcourir TONE3000 demande votre propre <b>clé publique</b> (TONE3000, Settings, API Keys). Elle commence par <code>t3k_pub_</code>. <b>Ne collez jamais une clé secrète.</b></p>
+<p>La clé est enregistrée dans <code>%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key</code>. La variable d'environnement <code>T3K_PUBLISHABLE_KEY</code>, si elle existe, a priorité sur le fichier. Pour changer de clé, remplacez le contenu du fichier ou définissez la variable.</p>
+
+<h2>10. Moteur de conversion NAM facultatif</h2>
+<p>Le moteur de conversion crée des <b>versions allégées</b> d'une capture (Pedal, Light, Lighter ; section 16) et permet de les écouter. Il installe des paquets Python (PyTorch pour CPU, SciPy et l'entraîneur NAM) dans <code>%LOCALAPPDATA%\HX Edit NAM\Training</code>, ou réutilise un Python compatible trouvé dans <code>%LOCALAPPDATA%\NAMPlugin\Trainer</code> s'il est déjà installé. Il demande une connexion Internet une fois et environ 300 Mo à télécharger (1,4 Go sur le disque).</p>
+<ul>
+<li>Installez-le depuis la tâche facultative de l'installeur, ou laissez l'éditeur le proposer la première fois que vous utilisez <b>Make a lighter version</b> ou <b>Hear</b>. La progression s'affiche dans le panneau des versions, avec Cancel.</li>
+<li><b>Remove the training tools</b>, dans la fenêtre <i>Make a lighter version</i>, libère l'espace.</li>
+<li>L'indexeur A2 Lite du Floor n'accepte que de petites captures WaveNet. <b>Les fichiers <code>.nam</code> WaveNet complets à 10 canaux ne sont pas pris en charge tels quels</b> : il faut d'abord les convertir ou les distiller. Les versions Light (16 couches) et Lighter (14 couches) se jouent sur les blocs NAM Lite 16 et Lite 14 des firmwares qui les ont.</li>
+<li>L'installation du moteur a été vérifiée (ses imports fonctionnent). Les longues conversions n'ont pas été validées sur tous les types de captures.</li>
+</ul>
+
+<h2 class="part">Partie C. Utilisation de l'éditeur</h2>
+
+<h2>11. La fenêtre en un coup d'œil</h2>
+<figure>
+<img src="../screenshots/workbench-labeled.png" alt="Le Workbench annoté">
+<figcaption>Le Workbench : 1 dispositions, 2 presets, 3 snapshots, 4 annuler et rétablir, 5 Editor ou mode Focus, 6 outils, 7 la chaîne de signal, 8 le bloc sélectionné, 9 ses commandes.</figcaption>
+</figure>
+<table>
+<tr><th>Zone</th><th>Rôle</th></tr>
+<tr><td>Menu des dispositions (en haut à gauche, le logo Unbound)</td><td>Les quatre dispositions, Real gear names, Check Floor slots (section 12).</td></tr>
+<tr><td>Nom du preset et flèches</td><td>Preset précédent et suivant, une liste pour en choisir un, renommer (<kbd>F2</kbd> ou double-clic sur le nom) et le bouton d'enregistrement.</td></tr>
+<tr><td>Snapshots</td><td>Snapshots 1 à 4, et 5 à 8 derrière <i>5-8</i>.</td></tr>
+<tr><td>Annuler et Rétablir</td><td>Suivent l'historique de HX Edit, une étape par choix.</td></tr>
+<tr><td>Bouton Tuner et tempo</td><td>L'accordeur (section 22) et le tempo du preset en bpm.</td></tr>
+<tr><td>Editor | Focus</td><td>Bascule entre la disposition et le mode Focus (section 18).</td></tr>
+<tr><td>Colonne d'outils (à gauche)</td><td>Presets, Captures, IRs, TONE3000, Floor look, Levels, Library.</td></tr>
+<tr><td>Chaîne (au centre)</td><td>La chaîne de signal des deux chemins, avec l'usage DSP de chacun.</td></tr>
+<tr><td>Bloc sélectionné</td><td>Son nom, son modèle, son image et ses commandes.</td></tr>
+</table>
+
+<h2>12. Les quatre dispositions et le menu des dispositions</h2>
+<p>Choisissez une disposition depuis le menu en haut à gauche. L'éditeur s'ouvre dans la dernière utilisée. Toutes les dispositions ont les mêmes outils et font les mêmes choses, et le mode Focus est le même depuis chacune. Le changement est instantané : rien ne redémarre, et le preset, le bloc sélectionné, un renommage en cours et l'état « non enregistré » restent tels quels.</p>
+<table>
+<tr><th>Disposition</th><th>Description</th></tr>
+<tr><td><b>Workbench</b> (par défaut)</td><td>Une colonne d'outils, une grande chaîne, les boutons en dessous.</td></tr>
+<tr><td><b>Classic+</b></td><td>L'agencement de HX Edit dans le nouveau style : listes à gauche, liste des modèles et curseurs en dessous.</td></tr>
+<tr><td><b>Rig on stage</b></td><td>Votre matériel posé dans sa scène, comme le montre le mode Focus, avec les commandes en bas. Une épingle garde une scène par preset, ou laisse la scène suivre le bloc sélectionné avec une transition douce.</td></tr>
+<tr><td><b>Classic</b></td><td>HX Edit exactement comme Line 6 l'a fait, avec le menu HX Unbound et le bouton TONE3000, et quelques différences (section 23). Les icônes de HX Edit par défaut (le matériel 3D est un choix).</td></tr>
+</table>
+<figure><img src="../screenshots/layout-switcher.png" alt="Le menu des dispositions" style="max-width:60%"><figcaption>Le menu des dispositions, en haut à gauche.</figcaption></figure>
+<figure><img src="../screenshots/layout-workbench.png" alt="Disposition Workbench"><figcaption>Workbench.</figcaption></figure>
+<figure><img src="../screenshots/layout-classic-plus.png" alt="Disposition Classic+"><figcaption>Classic+.</figcaption></figure>
+<figure><img src="../screenshots/layout-stage.jpg" alt="Disposition Rig on stage"><figcaption>Rig on stage.</figcaption></figure>
+<figure><img src="../screenshots/layout-classic.png" alt="Disposition Classic"><figcaption>Classic.</figcaption></figure>
+<h3>Autres entrées du menu des dispositions</h3>
+<ul>
+<li><b>Show HX Edit's menu bar</b> (quand disponible) : File, Edit, Snapshots, Window, Help, Devices.</li>
+<li><b>Real gear names</b> : affiche les amplis et effets sous le nom du matériel qu'ils modélisent (« A30 Fawn Brt » devient « Vox AC30 Fawn B »), les mêmes noms que le firmware HX Unbound Floor peut afficher sur l'appareil. Désactivé par défaut ; il s'applique au prochain démarrage de l'éditeur et ne change que les noms affichés par l'éditeur, jamais vos presets. Votre propre <code>custom-names.csv</code> (colonnes <code>internal</code>, <code>real_name</code>) reste prioritaire pour les modèles qu'il liste.</li>
+<li><b>Check Floor slots</b> : relit chaque emplacement depuis le Floor, sans tenir compte de ce que ce PC mémorise (environ une demi-seconde de HX Edit par emplacement utilisé, donc uniquement à la demande).</li>
+</ul>
+
+<h2>13. Presets, snapshots, enregistrement, Annuler</h2>
+<ul>
+<li><b>Choisir un preset</b> : les flèches à côté de son nom, ou la liste. Charger un preset met fin à toute écoute TONE3000 et rend au bloc sa capture.</li>
+<li><b>Renommer</b> : <kbd>F2</kbd> ou double-clic sur le nom.</li>
+<li><b>Enregistrer</b> : le bouton d'enregistrement, ou <kbd>Ctrl</kbd>+<kbd>S</kbd> (le Save Preset de HX Edit). Tout ce que vous modifiez change le vrai preset dans le tampon d'édition de HX Edit ; rien n'est définitif sur le Floor tant que vous n'enregistrez pas, exactement comme dans HX Edit. Un petit point à côté du nom signale un preset modifié depuis son chargement.</li>
+<li><b>Snapshots</b> : cliquez sur 1 à 4, ou ouvrez <i>5-8</i>. Une valeur modifiée dans la colonne d'un autre snapshot n'est écrite qu'une fois HX Edit sur ce snapshot, puis le snapshot où vous étiez revient.</li>
+<li><b>Annuler et Rétablir</b> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd>) suivent l'historique de HX Edit, une étape par choix, et passent par-dessus une écoute terminée. Annuler fonctionne de la même façon dans toutes les dispositions.</li>
+</ul>
+
+<h2>14. Éditer la chaîne de signal</h2>
+<h3>Le sélecteur de blocs</h3>
+<p><b>Change model</b> ouvre une liste unique de tous les modèles, avec vos <b>captures NAM</b> comme catégories à part. Les entrées et sorties ont leur propre sélecteur.</p>
+<ul>
+<li>Un <b>clic</b> prépare un modèle sur la carte (« Replace with &hellip; »). Il ne change <i>pas</i> le bloc.</li>
+<li>Un <b>double-clic</b> ou <kbd>Entrée</kbd> le place sur le bloc. Les flèches Haut et Bas ne font que déplacer la sélection.</li>
+<li>Après le <b>+</b> d'une case vide, un clic ajoute le modèle.</li>
+<li>Le modèle que joue le bloc est affiché en <b>jaune</b>. Cliquez ailleurs ou sélectionnez un autre bloc et la sélection y revient.</li>
+<li><b>Catégories</b> : en plus de celles de HX Edit, cinq catégories NAM (NAM Amp, NAM Amp + cab, NAM Cab, NAM Pedal, NAM Other) listent vos captures. Amp et Preamp, et chaque catégorie NAM, ont un filtre <b>All / Guitar / Bass</b> qui se souvient de votre dernier côté.</li>
+<li>Les modèles que Line 6 masque elle-même dans HX Edit 3.82 (par exemple Transient Shaper, Vintage Digital, Poly Sustain, Poly Bass Wham, Glitch Delay, Shuffling Looper, Line 6 2204 Mod et l'ancien 12-String) ne sont pas proposés. Un modèle que le Floor refuse ne reste jamais dans la chaîne.</li>
+</ul>
+<figure><img src="../screenshots/picker.png" alt="Le sélecteur de blocs"><figcaption>Le sélecteur de blocs avec vos captures NAM comme catégories à part.</figcaption></figure>
+<h3>Glisser-déposer sur la chaîne</h3>
+<ul>
+<li>Faites glisser n'importe quel modèle du sélecteur, ou une capture de l'onglet NAM ou de la fenêtre de la bibliothèque, sur la chaîne.</li>
+<li>Déposez-le <b>sur un bloc</b> pour le remplacer, <b>sur une case vide</b> pour l'ajouter, <b>entre deux blocs</b> pour l'insérer.</li>
+<li>Déposer une capture sur un bloc NAM change la capture ; sur un autre bloc ou une case vide, cette case devient un bloc NAM.</li>
+</ul>
+<h3>Place sur le DSP</h3>
+<p>Un bloc NAM n'est ajouté que là où le DSP a de la place. Faites glisser une capture sur un DSP qui ne peut pas recevoir un autre bloc NAM : son image devient grise avec un contour rouge et « Not enough DSP room here » ; un dépôt à cet endroit ne change rien. Quand quelque chose est refusé, l'éditeur indique la place nécessaire et la place libre.</p>
+<h3>Verrou de modèle</h3>
+<p>Un <b>cadenas</b> sur la commande Model d'un bloc NAM garde le bloc sur sa capture. Cliquez dessus pour déverrouiller (et de nouveau pour verrouiller). Le verrou appartient à l'éditeur, par bloc du preset chargé ; il n'est jamais enregistré dans le preset et se réinitialise au chargement d'un autre preset. Les choix faits depuis une catégorie NAM, l'onglet NAM et les écoutes changent quand même un bloc verrouillé.</p>
+<h3>Favoris</h3>
+<p>Les favoris sont ceux de HX Edit et vivent sur le Floor. Un bloc NAM enregistré avec l'étoile de HX Edit retrouve sa capture ; un favori NAM ressemble à sa capture. Un favori suit son emplacement : vider cet emplacement supprime les favoris faits pour lui.</p>
+
+<h2>15. Captures NAM et bibliothèque</h2>
+<p>La <b>Bibliothèque</b> contient toutes vos captures, sur le Floor ou seulement sur ce PC : une image de matériel pour chacune, classées en amplis, ampli + baffle, pédales et autres, marquées guitare ou basse. C'est une seule collection avec deux vues : le tiroir Captures dans la colonne d'outils, et la bibliothèque étendue, avec les mêmes enregistrements, filtres et actions. Son contenu n'attend jamais un scan USB.</p>
+<figure><img src="../screenshots/library.png" alt="La bibliothèque NAM"><figcaption>La bibliothèque NAM : chaque capture avec son image, son emplacement et sa nature.</figcaption></figure>
+<h3>Actions</h3>
+<table>
+<tr><th>Action</th><th>Effet</th></tr>
+<tr><td>Preview</td><td>Joue la capture temporairement sur le bloc NAM sélectionné (par l'emplacement User IR 128).</td></tr>
+<tr><td>Keep on PC</td><td>Garde la capture dans la bibliothèque de ce PC, sans installation permanente sur le Floor.</td></tr>
+<tr><td>Load on Floor / Put on the Floor</td><td>Installe la capture dans le premier emplacement permanent libre (1 à 127), garde une copie sur le PC et la sélectionne sur le bloc. N'enregistre pas le preset.</td></tr>
+<tr><td>Use on Floor / Use on the selected block</td><td>Sélectionne une copie déjà présente sur le Floor, sans second envoi.</td></tr>
+<tr><td>Import</td><td>Ajoute des fichiers <code>.nam</code> (et un dossier entier) à la bibliothèque.</td></tr>
+<tr><td>Clear / Remove</td><td>Clear vide un emplacement du Floor (demande d'abord confirmation si des presets que vous avez ouverts l'utilisent). Remove supprime la capture de ce PC ; la capture reste sur le Floor.</td></tr>
+<tr><td>Change icon&hellip;</td><td>Choisir l'une des 108 images de matériel, Automatic, ou <b>Upload icon&hellip;</b> (PNG, JPEG, WebP, GIF ou BMP, réduite à 128 px). Vos images apparaissent sous « Your icons » ; en supprimer une demande d'abord confirmation, et les captures qui l'utilisaient repassent en Automatic.</td></tr>
+</table>
+<h3>Types, guitare et basse</h3>
+<p>Chaque capture a un type (ampli, ampli + baffle, baffle, pédale, autre) et un instrument (Guitar, Bass ou Both), définis automatiquement d'après son nom et corrigeables par vous dans les colonnes de la bibliothèque ou le menu du clic droit. Bass est choisi quand le nom le dit (le mot « bass », SVT, Darkglass, B7K, Aguilar, Gallien-Krueger, Markbass) ; sinon Guitar pour les amplis et baffles et Both pour les pédales et le reste. La bibliothèque et l'onglet NAM se souviennent de leurs filtres, de la vue grille ou liste et du tri entre les lancements.</p>
+<h3>Emplacements du Floor et vérification</h3>
+<ul>
+<li>Les numéros d'emplacement s'affichent dès que le Floor se connecte. Un emplacement que ce PC ne fait que <i>mémoriser</i> est marqué <b>remembered</b> et relu avant que <i>Use on Floor</i> ne le choisisse (« Wait for verification, then try again »), car un autre outil peut placer une autre capture sous le même nom pendant que l'éditeur est fermé.</li>
+<li><b>Check Floor slots</b> (menu des dispositions) relit tous les emplacements.</li>
+<li><b>L'emplacement User IR 128 est celui de l'écoute, et rien d'autre.</b> Une écoute remplace toujours ce qu'il contient. N'y gardez pas une IR à vous.</li>
+<li>Les presets ouverts ou enregistrés dans cet éditeur sont mémorisés avec les emplacements IR qu'ils utilisent, si bien que Clear et Replace vous préviennent d'abord. Les presets jamais ouverts ici ne sont pas connus, et l'avertissement le dit. L'emplacement utilisé par le preset courant ne peut pas être vidé tant que vous ne le quittez pas.</li>
+</ul>
+
+<h2>16. Versions de captures : Pedal, Light, Lighter</h2>
+<p>Les versions d'une capture vivent sur ce PC ; le Floor ne garde que celles que vous y conservez.</p>
+<ul>
+<li><b>Original</b> : la capture complète, sur le bloc NAM A2 Lite (43 % d'un DSP avec le firmware du générateur).</li>
+<li><b>Pedal</b> : pour le bloc NAM Pedal.</li>
+<li><b>Light</b> (16 couches) et <b>Lighter</b> (14 couches) : sur les blocs <b>NAM Lite 16</b> et <b>NAM Lite 14</b> (37 % et 34 % d'un DSP), avec un firmware qui les a. Une capture complète n'est jamais mise sur un bloc Lite, car elle jouerait du silence.</li>
+</ul>
+<h3>Put on block</h3>
+<p>Bascule le bloc NAM sélectionné vers le bon bloc NAM pour la version et la charge en un seul appui, et inversement. Vos réglages (Input, Bass, Mid, Treble, Presence, Channel Volume, Polarity, marche/arrêt) sont conservés ; leur remise est une étape d'Annuler à part. Un chargement refusé ne change jamais le bloc, et si quelque chose échoue après le changement du bloc, l'éditeur remet le bloc sur son modèle précédent avec ses réglages, ou indique combien de fois appuyer sur Annuler.</p>
+<h3>Où vit chaque version</h3>
+<p>La liste Versions indique <i>On the Floor: slot 11 &middot; 3 presets</i>, <i>On the Floor: slot 34 &middot; no presets</i> ou <i>Only on this PC</i>. <b>Remove from Floor</b> vide l'emplacement d'une version qu'aucun preset n'utilise. Un emplacement qui contient une version Pedal, Light ou Lighter inutilisée est marqué <b>Unused version</b> ; <b>Clear unused versions</b> les vide tous après une question. À l'enregistrement, les emplacements que des versions utilisaient avant et que le preset enregistré n'utilise plus sont vidés (« Slot 127 (the original) was cleared: nothing else uses it. ») ; quand vous chargez un autre preset sans enregistrer, les emplacements où des versions ont été placées depuis sont vidés. Un emplacement qu'un autre preset ou un favori utilise est conservé, et la page dit pourquoi. L'emplacement 128 n'est jamais touché.</p>
+<h3>Make a lighter version et Hear</h3>
+<p>Ils demandent le moteur de conversion (section 10). Le premier usage propose de télécharger une fois les outils d'entraînement (environ 300 Mo ; 1,4 Go sur le disque). Ensuite la version choisie démarre toute seule, avec progression et Cancel.</p>
+
+<h2>17. TONE3000</h2>
+<p>Parcourez TONE3000 dans l'éditeur avec l'outil TONE3000 de la colonne ou le bouton de la bannière du haut. Parcourir sans cible est permis ; écouter demande un bloc NAM compatible.</p>
+<figure><img src="../screenshots/tone3000.png" alt="TONE3000 dans l'éditeur"><figcaption>Un son joué sur un bloc NAM, avec Load on Floor à un clic.</figcaption></figure>
+<ol>
+<li>Cliquez sur un son pour l'entendre sur un bloc NAM du preset. <b>Plays on</b> indique lequel ; cliquez sur un autre bloc pour le déplacer. Avec deux blocs NAM, vous choisissez.</li>
+<li>Modifiez les réglages d'un autre bloc pendant l'écoute, ou faites un <b>Pop out</b> du navigateur dans sa propre fenêtre : une bannière sur la chaîne indique ce qui joue, avec <b>Stop</b>, <b>Keep</b> et <b>Load on Floor</b>.</li>
+<li>Puis <b>Load on Floor</b> (premier emplacement libre, sélectionné sur le bloc) ou <b>Keep on this PC</b>.</li>
+</ol>
+<p>Rien ne change définitivement tant que vous ne le décidez pas : le bloc retrouve sa propre capture à la fin de l'écoute. Une écoute se termine par Close, <kbd>Échap</kbd>, la sélection d'un autre bloc, un changement de snapshot, le chargement d'un autre preset, Annuler, ou la fermeture de l'éditeur (le prochain lancement restaure le bloc). Les blocs NAM Pedal ne servent jamais pour une capture complète.</p>
+<div class="warn">Une écoute emprunte l'<b>emplacement User IR 128</b> : n'y gardez pas une IR à vous.</div>
+
+<h2>18. Mode Focus et Floor look</h2>
+<p><b>Focus</b> (le bouton à côté de <b>Editor</b> dans la barre du haut) montre le bloc sélectionné en grand, dans la scène de sa catégorie, avec ses propres commandes en boutons et interrupteurs, une bande de la chaîne pour choisir un autre bloc, et des listes pour changer le modèle ou la capture. Tout modifie le vrai bloc, et Annuler fonctionne comme d'habitude. Un petit cadre montre ce que la vue Focus du Floor dessine pour le même bloc. <b>Editor</b> revient en arrière.</p>
+<figure><img src="../screenshots/focus-mode.jpg" alt="Le mode Focus"><figcaption>Le mode Focus : un bloc, en grand, dans sa scène, avec ses boutons.</figcaption></figure>
+<p>Sa barre du haut choisit les presets (flèches et liste) et les snapshots, avec ses propres Annuler, Rétablir et indicateurs DSP. Un preset qui s'ouvre sans rien de sélectionné montre son premier bloc.</p>
+<h3>Floor look et Change look</h3>
+<p><b>Floor look</b> (colonne d'outils) et <b>Change look</b> du mode Focus choisissent les images et les fonds. Ses onglets :</p>
+<table>
+<tr><th>Onglet</th><th>Définit</th></tr>
+<tr><td>This block</td><td>Le fond et l'image du bloc que vous regardez, pour ce preset seulement.</td></tr>
+<tr><td>This preset</td><td>Un fond pour tout le preset.</td></tr>
+<tr><td>Defaults</td><td>Les valeurs par défaut de tous les presets, par type de bloc, ou le pack de thème.</td></tr>
+<tr><td>Art packs</td><td>Ce que HX Edit et votre Floor affichent, et les packs (section 19).</td></tr>
+</table>
+
+<h2>19. Art packs et Update your Floor</h2>
+<p>L'onglet <b>Art packs</b> dit en une phrase ce que HX Edit et votre Floor affichent, avec l'unique bouton qui corrige toute différence. L'éditeur lit votre Floor à chaque démarrage (avant que HX Edit ne prenne son lien USB) et de nouveau à sa fermeture.</p>
+<figure><img src="../screenshots/art-packs-connection.jpg" alt="Onglet Art packs et Floor connection"><figcaption>L'onglet Art packs avec les packs sur ce PC et sur votre Floor, et le panneau Floor connection.</figcaption></figure>
+<h3>Les packs</h3>
+<table>
+<tr><th>Pack</th><th>Contenu</th></tr>
+<tr><td>Real gear &middot; with logos</td><td>270 photos des vrais amplis et pédales, avec les noms de marques (environ 247 Mo).</td></tr>
+<tr><td>Real gear &middot; plain</td><td>Les mêmes photos sans logos (environ 246 Mo).</td></tr>
+<tr><td>3D renders</td><td>Tous les modèles Helix ; intégré. Complète là où un pack n'a pas de photo.</td></tr>
+<tr><td>My captures</td><td>L'image choisie pour chaque capture NAM (108 images ; Gear art for captures fait 36 Mo).</td></tr>
+<tr><td>Scenes</td><td>Les 25 fonds derrière le matériel ; intégré.</td></tr>
+</table>
+<p>Les packs « real gear » se téléchargent depuis <b>Art packs</b> avec progression et Stop, sans compte GitHub ; rien n'est téléchargé tant que vous ne le demandez pas. Les images de matériel et les scènes sont <b>générées par IA</b>, réalisées pour ce projet.</p>
+<h3>Show gear as</h3>
+<p>Un seul choix pour les noms et les images, dans HX Edit et sur le Floor : <b>Helix names &middot; 3D</b>, <b>Real names &middot; 3D</b>, <b>Real gear &middot; with logos</b>, <b>Real gear &middot; plain</b>. Les icônes de blocs de HX Edit et le mode Focus les montrent aussi.</p>
+<h3>Update your Floor</h3>
+<figure><img src="../screenshots/floor-send-window-sending.jpg" alt="Fenêtre Send to Floor" style="max-width:60%"><figcaption>La fenêtre d'envoi : progression, temps restant, Cancel.</figcaption></figure>
+<ol>
+<li>Ouvrez <b>Floor look</b>, puis <b>Art packs</b>. Le bouton indique la durée de l'envoi avant que vous ne commenciez (environ 40 minutes pour tout, car le lien USB du Floor est lent).</li>
+<li>Cliquez sur <b>Update your Floor</b>. <b>HX Edit se ferme pendant l'envoi</b> (il détient l'unique lien USB du Floor) et se rouvre tout seul à la fin.</li>
+<li>L'envoi se déroule dans sa propre fenêtre, avec une barre de progression et le temps restant, <b>Cancel</b> et <b>Resume</b>, et garde Windows éveillé. Laissez le Floor allumé et le câble branché ; vous pouvez utiliser le Floor entre-temps (la vue Focus peut montrer des images étranges jusqu'à la fin).</li>
+<li>Si vous annulez ou si quelque chose interrompt l'envoi, une exécution ultérieure <b>reprend</b> là où il s'était arrêté.</li>
+<li>Ensuite, <b>éteignez et rallumez le Floor une fois</b> : le Floor montre les nouvelles images après un redémarrage, et Art packs vous le rappelle tant qu'il n'a pas redémarré.</li>
+</ol>
+<p>Un envoi met sur votre Floor chaque image de matériel, les 108 images de captures et les scènes, avec les icônes de chaîne. Chaque image de capture part une seule fois : en choisir une autre pour une capture plus tard n'est qu'un changement d'aspect, sans envoi. Une image à vous demande un nouvel <i>Update your Floor</i> ; Art packs indique quel emplacement.</p>
+<h3>Des aspects en quelques secondes</h3>
+<p>Un fond que vous choisissez (par type de bloc, propre à un preset, ou le pack de thème) ou l'image d'une capture ne change que quelques octets sur le Floor, sans redémarrage ni reflashage. Il s'applique tout seul à la fermeture de HX Edit Unbound ou à son prochain démarrage. <b>Apply now</b> l'applique tout de suite : HX Edit se ferme quelques secondes puis se rouvre.</p>
+<h3>Floor connection</h3>
+<p><b>Floor connection&hellip;</b> liste ce que l'éditeur a trouvé : outils Floor, paquets USB, Line 6 HX Edit 3.82, le fichier développeur du firmware, le firmware du Floor et la dernière lecture du Floor. La fenêtre d'envoi demande une fois le fichier développeur <code>.live.json</code> si elle en a besoin ; lire le Floor n'en a pas besoin.</p>
+<div class="warn">Tout changement sur le Floor demande que HX Edit se ferme quelques secondes, car HX Edit détient l'unique lien USB du Floor. Les images de matériel ont des bords nets sur le Floor (pas de bord adouci ni d'ombre de contact), et le fond propre à un bloc dans un preset n'arrive pas encore sur le Floor.</div>
+
+<h2>20. Presets de niveau</h2>
+<p><b>Levels</b> (colonne d'outils) ramène presets et snapshots à un même niveau de sortie.</p>
+<figure><img src="../screenshots/levels.png" alt="Presets de niveau"><figcaption>Presets de niveau après un scan : chaque snapshot mesuré, avec le changement proposé.</figcaption></figure>
+<ol>
+<li>Il joue deux secondes de <b>votre propre jeu enregistré</b> (enregistré par guitare, réutilisable) à travers chaque snapshot, en USB : rien ne sort de votre ampli. Les presets de niveau peuvent aussi utiliser le fichier de reamp standard de NAM comme signal de test si vous l'avez déjà (il n'est pas distribué ici).</li>
+<li>Il mesure chaque snapshot, propose des changements de niveau de sortie vers une cible unique et garde les écarts voulus (un solo à +2 dB).</li>
+<li>Rien ne change avant <b>Apply</b> ; <b>Undo</b> le défait. Seuls les niveaux de sortie changent.</li>
+</ol>
+<p>Levels laisse intact tout preset qu'il ne peut pas mesurer en silence ou modifier sans risque : celui dont la voie B a une sortie propre, ou dont le niveau de sortie est sur une pédale d'expression, du MIDI ou un autre contrôleur (Snapshots, lui, convient). Les mesures appartiennent à la setlist où elles ont été faites (changer de setlist les efface), et Cancel fonctionne pendant Apply et Undo.</p>
+
+<h2>21. Indicateur DSP</h2>
+<p>L'indicateur DSP, près du tempo, montre le remplissage de chaque DSP tel que le Floor le rapporte : « DSP 1 27/75 » avec une barre (verte, jaune à partir de 60 %, rouge au-dessus de 90 %), ou du texte coloré là où les barres ne tiennent pas, masqué quand même cela ne tient pas. Les chiffres sont ceux du Floor, moins ses 15 % de base, sur les 75 unités que les blocs peuvent utiliser (comme l'indicateur à l'écran du Floor). Ce sont des coûts déclarés des blocs, pas une charge mesurée.</p>
+<p>Un bloc NAM est jugé au coût déclaré par le firmware : 43 % d'un DSP avec le firmware du générateur HX Unbound Floor. L'éditeur suit ce que le Floor déclare, donc une capture qui tient est acceptée, et ce qui ne tiendrait pas est marqué plein avec un message clair.</p>
+
+<h2>22. Accordeur</h2>
+<p>Le bouton <b>Tuner</b>, dans la barre du haut à côté du tempo, ouvre un accordeur qui écoute une entrée audio du PC.</p>
+<ul>
+<li>Quand Windows liste l'entrée USB du Helix (« Digital Audio Interface (Line 6 Helix) »), elle est choisie automatiquement ; la liste déroulante permet d'en choisir une autre.</li>
+<li>Le Floor expose plusieurs canaux USB : le plus fort est accordé et affiché sous la forme <i>ch N/M</i>.</li>
+<li>Il montre la note, la fréquence en Hz, l'écart en cents et une aiguille avec des repères -50, 0 et +50 (vert à moins de 5 cents, jaune à moins de 15).</li>
+<li>Windows peut demander l'autorisation d'utiliser le micro la première fois.</li>
+<li>Il écoute le retour USB du Floor, normalement le signal après effets : pour accorder avec précision, utilisez un preset propre. Il ne coupe <b>pas</b> la sortie du Floor, et ce n'est pas l'accordeur de l'appareil lui-même, que seul le Floor peut lancer.</li>
+<li>« No signal on this input » signifie que cette entrée ne porte aucun son : vérifiez la connexion USB et que le preset laisse passer le son.</li>
+</ul>
+
+<h2>23. En quoi Classic diffère du HX Edit d'origine</h2>
+<p>Dans Classic, certaines commandes propres à HX Edit fonctionnent autrement. Rien de cela ne change vos presets ni le Floor tant que vous n'agissez pas, et tout changement sur la chaîne peut être annulé.</p>
+<ul>
+<li><b>La liste des IR se glisse différemment.</b> Déposez un emplacement au milieu d'un bloc pour le remplacer (le HX Edit d'origine ne fait qu'insérer) ; déposez-le au bord d'un bloc pour l'insérer à côté. Le bloc qui serait remplacé s'assombrit pendant le survol.</li>
+<li><b>Les emplacements NAM deviennent des blocs NAM</b> quand on les glisse ou les double-clique depuis la liste des IR, et s'affichent en violet (désactivable dans le menu UNBOUND de Classic).</li>
+<li><b>Vider un emplacement IR demande d'abord confirmation</b> si des presets que vous avez ouverts l'utilisent encore.</li>
+<li><b>La fenêtre garde sa taille et sa place</b> quand le Floor se reconnecte (une fenêtre agrandie reste agrandie).</li>
+<li><b>Dans le sélecteur de blocs</b>, un clic sélectionne (il ne change pas le bloc) ; un double-clic ou <kbd>Entrée</kbd> applique ; les flèches ne font que déplacer la sélection. Dans le HX Edit d'origine, chaque clic et chaque flèche change le bloc.</li>
+</ul>
+
+<h2 class="part">Partie D. Référence</h2>
+
+<h2>24. Raccourcis clavier</h2>
+<table>
+<tr><th>Touches</th><th>Action</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Enregistrer le preset sur le Floor (le Save Preset de HX Edit).</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Annuler.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd></td><td>Rétablir.</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Renommer le preset (ou double-clic sur son nom).</td></tr>
+<tr><td><kbd>Entrée</kbd></td><td>Dans le sélecteur de blocs, placer le modèle sélectionné sur le bloc.</td></tr>
+<tr><td><kbd>Échap</kbd></td><td>Terminer une écoute TONE3000 ou de la bibliothèque et restaurer la capture du bloc.</td></tr>
+</table>
+
+<h2>25. Options de lancement et démo hors ligne</h2>
+<p>Le raccourci démarre le profil Unbound complet. Depuis une fenêtre PowerShell dans le dossier d'installation :</p>
+<table>
+<tr><th>Commande</th><th>Effet</th></tr>
+<tr><td><code>.\start.ps1</code></td><td>Démarre le profil Unbound complet (par défaut).</td></tr>
+<tr><td><code>.\start.ps1 -Safe</code></td><td>Le profil Floor prudent, sans les crochets de navigation expérimentaux.</td></tr>
+<tr><td><code>.\start.ps1 -DryRun</code></td><td>Montre seulement la commande qui démarrerait ; rien ne démarre.</td></tr>
+<tr><td><code>.\start.ps1 -Demo</code></td><td>Ouvre la démo hors ligne du Workbench : pas d'audio, pas de connexion, pas d'enregistrement sur le Floor.</td></tr>
+</table>
+<p>Il refuse de démarrer si HX Edit est ouvert (« HX Edit is open. Close it, then run .\start.ps1 again. »). Si Windows dit que les scripts sont désactivés : <code>powershell -ExecutionPolicy Bypass -File .\start.ps1</code>.</p>
+
+<h2>26. Fichiers, réglages et sauvegardes</h2>
+<table>
+<tr><th>Quoi</th><th>Où</th></tr>
+<tr><td>Bibliothèque, captures, réglages</td><td><code>%LOCALAPPDATA%\HX Edit NAM</code> (la bibliothèque dans <code>NAM Library</code>, avec <code>catalog.json</code>)</td></tr>
+<tr><td>Réglages</td><td><code>settings.json</code> dans ce dossier</td></tr>
+<tr><td>Emplacements et presets mémorisés</td><td><code>floor-memory.json</code></td></tr>
+<tr><td>Vue de la bibliothèque (filtres, tri, grille ou liste)</td><td><code>library-view.json</code></td></tr>
+<tr><td>Art packs</td><td><code>art\</code> dans ce dossier (real gear dans <code>art\real-gear</code>)</td></tr>
+<tr><td>Clé TONE3000</td><td><code>tone3000-publishable-key</code></td></tr>
+<tr><td>Journal de trace</td><td><code>trace.log</code> : utile pour signaler un problème ; la ligne de démarrage ne contient aucun nom de capture</td></tr>
+</table>
+<p><b>Sauvegarde et déménagement</b> : copiez le dossier <code>HX Edit NAM</code> pour déplacer votre bibliothèque vers un autre PC. Vos captures, enregistrements et identifiants ne font jamais partie de l'installeur, et l'éditeur ne les envoie jamais.</p>
+<h3>Réglages utiles (<code>settings.json</code>)</h3>
+<table>
+<tr><th>Réglage</th><th>Effet</th></tr>
+<tr><td><code>showGearAs</code></td><td>Noms et images : les quatre choix de <i>Show gear as</i> (aussi réglé depuis Art packs).</td></tr>
+<tr><td><code>chainModelArt</code></td><td>Images 3D du matériel dans la chaîne de signal.</td></tr>
+<tr><td><code>chainGlow</code></td><td>La lueur autour des images de la chaîne.</td></tr>
+<tr><td><code>floorLiveJson</code></td><td>Chemin du fichier développeur du firmware (<code>.live.json</code>).</td></tr>
+<tr><td><code>focusArt</code></td><td><code>{"models", "captures", "scenes"}</code> : dossiers de vos propres images, prioritaires sur les packs.</td></tr>
+</table>
+<p>Fermez l'éditeur avant de modifier <code>settings.json</code> à la main.</p>
+
+<h2>27. Dépannage</h2>
+<table>
+<tr><th>Symptôme</th><th>Que faire</th></tr>
+<tr><td>« HX Edit is open »</td><td>Fermez toutes les fenêtres HX Edit (et vérifiez le Gestionnaire des tâches), puis relancez HX Edit Unbound.</td></tr>
+<tr><td>Rien ne démarre, ou la fenêtre est vide</td><td>Vérifiez que le HX Edit 3.82 officiel est installé dans son dossier habituel et que WebView2 est présent (Microsoft Edge).</td></tr>
+<tr><td>Windows bloque l'installeur</td><td>SmartScreen : <i>Informations complémentaires</i>, <i>Exécuter quand même</i>. L'installeur n'est pas signé.</td></tr>
+<tr><td>L'installeur s'est installé dans le mauvais dossier</td><td>Vous avez utilisé <code>/DIR=</code> sans guillemets autour (le chemin contient des espaces). Désinstallez cette copie et réinstallez avec les guillemets.</td></tr>
+<tr><td>Des captures s'affichent comme « IR slot n »</td><td>La bibliothèque ne connaît pas encore cette capture : importez son fichier <code>.nam</code>. Vérifiez aussi qu'un seul lancement tourne.</td></tr>
+<tr><td>« No captures yet » alors qu'elles existent</td><td>La page de la bibliothèque dit pourquoi et quel dossier elle lit. Vos captures ne sont pas perdues.</td></tr>
+<tr><td>« Wait for verification, then try again »</td><td>L'emplacement n'était que mémorisé. Réessayez : l'éditeur lit d'abord cet emplacement.</td></tr>
+<tr><td>« Not enough DSP room here » ou un refus</td><td>Ce DSP est plein : libérez de la place (voir l'indicateur DSP) ou utilisez l'autre chemin.</td></tr>
+<tr><td>Un bloc disparaît juste après son ajout</td><td>Le Floor l'a refusé (erreur <code>-8200</code> dans <code>trace.log</code>). Essayez un autre modèle ; certains modèles cachés dans HX Edit ne sont pas disponibles sur le Floor.</td></tr>
+<tr><td>Une capture n'est pas acceptée</td><td>Seules de petites captures WaveNet fonctionnent sur A2 Lite. Convertissez ou distillez les complètes (section 10).</td></tr>
+<tr><td>Update your Floor s'arrête avec une erreur de permission (Errno 13)</td><td>Généralement passager : fermez les autres programmes qui utilisent le Floor et relancez ; l'envoi reprend.</td></tr>
+<tr><td>Le Floor montre d'anciennes images après un envoi</td><td>Éteignez et rallumez le Floor une fois.</td></tr>
+<tr><td>L'envoi demande un fichier <code>.live.json</code></td><td>Donnez le fichier développeur que le générateur de firmware a produit avec votre firmware.</td></tr>
+<tr><td>L'accordeur n'affiche aucun signal</td><td>Choisissez l'entrée Helix dans la liste, vérifiez la connexion USB et que le preset laisse passer le son. Si Windows a refusé le micro, autorisez-le dans Paramètres, Confidentialité.</td></tr>
+<tr><td>L'installation du moteur de conversion NAM s'est terminée par une erreur</td><td>Relancez l'installeur : il réutilise un Python d'entraînement installé et ne fait rien si tout est déjà complet. Le téléchargement Internet nécessaire n'a lieu qu'une fois.</td></tr>
+</table>
+
+<h2>28. Limites connues</h2>
+<ul>
+<li>Un plantage rare de HX Edit (exception <code>0xc0000409</code>) a été observé et n'est <b>pas résolu</b>. Enregistrez votre preset avant les longues sessions.</li>
+<li>Le démarrage prend environ 8 secondes.</li>
+<li>Tout changement sur le Floor demande que HX Edit se ferme quelques secondes. Le premier Update your Floor prend environ 40 minutes, puis un redémarrage du Floor.</li>
+<li>Charger une capture complète de la bibliothèque sur un bloc NAM Pedal le bascule en bloc NAM complet sans vérifier d'abord la place sur le DSP.</li>
+<li>Quelques écrans peuvent afficher les coûts NAM dans les unités du firmware plutôt qu'en pourcentage d'un DSP.</li>
+<li>Les captures WaveNet complètes à 10 canaux ne sont pas prises en charge par A2 Lite tant qu'elles ne sont pas converties.</li>
+<li>Seuls les presets ouverts dans cet éditeur sont connus des avertissements d'emplacements.</li>
+<li>Le firmware d'origine, le firmware NAM Pedal, Windows 10 et les autres Helix ne sont pas testés.</li>
+</ul>
+
+<h2>29. Historique des versions</h2>
+<table>
+<tr><th>Version</th><th>Points marquants</th></tr>
+<tr><td>Installeur 1.0.0 (déc. 2026)</td><td>Installeur Inno Setup avec textes français et anglais ; Tuner ; modèles cachés et entrées en double n'étant plus proposés ; vérification d'installation du moteur NAM corrigée.</td></tr>
+<tr><td>0.8.0 (6 déc.)</td><td>Art packs, Update your Floor, Show gear as, aspects en quelques secondes, images de captures sur le Floor.</td></tr>
+<tr><td>0.7.9 (1er déc.)</td><td>Put on block pour les versions Pedal ; un chargement refusé ne change plus le bloc.</td></tr>
+<tr><td>0.7.8 (30 nov.)</td><td>Essayer des versions ne remplit plus le Floor ; où vit chaque version ; Unused version ; réglages conservés en changeant de version.</td></tr>
+<tr><td>0.7.7 à 0.7.5 (27 au 29 nov.)</td><td>Versions allégées dans toute installation ; blocs NAM Lite 16 et Lite 14 ; Real gear names ; un seul lancement à la fois.</td></tr>
+<tr><td>0.7.4 à 0.7.1 (27 nov.)</td><td>Chargements de bibliothèque corrigés ; emplacements mémorisés vérifiés avant usage ; coûts du firmware affichés tels que le Floor les déclare ; problèmes de démarrage expliqués.</td></tr>
+<tr><td>26 nov.</td><td>Le Workbench et quatre dispositions ; un sélecteur de blocs unique ; TONE3000 dans le Workbench ; Rig on stage.</td></tr>
+<tr><td>14 au 21 nov.</td><td>Icônes de captures, indicateur DSP, filtres guitare/basse, vues grille, mode Focus et Change look, glisser-déposer, presets de niveau.</td></tr>
+</table>
+
+<h2>30. Crédits et mentions légales</h2>
+<ul>
+<li><b>nocaseguy</b> (hx-stomp-nam-lite) : NAM A2 Lite dans le firmware Line 6 d'origine ; à l'origine de HX Unbound et de cet éditeur.</li>
+<li><b>savedadodo</b> (HX Unbound Floor) : le firmware, la vue Focus du Floor dont le mode Focus et Rig on stage s'inspirent, et les relectures de cet éditeur.</li>
+<li><b>Andrei Eronin</b> (andreidevs/hx-edit-nam) : HX Edit Unbound est parti d'un fork de son projet, qui a le premier apporté TONE3000 et les captures NAM dans HX Edit. Le convertisseur vient de son helix-lt-nam.</li>
+<li><b>Neural Amp Modeler</b>, de Steven Atkinson.</li>
+<li>Merci à la communauté HX Unbound sur Discord pour les tests et les retours.</li>
+</ul>
+<p>Les images de matériel et les scènes sont générées par IA, réalisées pour ce projet. Le nom et le logo TONE3000 appartiennent à TONE3000 et ne servent qu'à identifier et ouvrir leur service. HX Edit, Helix et Line 6 sont des marques de Yamaha Guitar Group ; ce projet n'est pas affilié à Line 6. <b>HX Edit d'origine, firmware, captures personnelles et identifiants ne sont pas distribués avec ce paquet.</b></p>
+
+<h2>31. Glossaire</h2>
+<table>
+<tr><th>Terme</th><th>Signification</th></tr>
+<tr><td>NAM</td><td>Neural Amp Modeler : une capture par réseau de neurones d'un ampli ou d'une pédale, sous forme de fichier <code>.nam</code>.</td></tr>
+<tr><td>A2 Lite</td><td>Le moteur NAM qui tourne sur le DSP du Floor avec le firmware HX Unbound Floor.</td></tr>
+<tr><td>Capture</td><td>Un fichier <code>.nam</code>, gardé dans la bibliothèque et éventuellement installé dans un emplacement IR du Floor.</td></tr>
+<tr><td>Emplacement IR</td><td>L'un des 128 emplacements User IR du Floor. Les captures NAM occupent des emplacements IR ; l'emplacement 128 sert à l'écoute.</td></tr>
+<tr><td>Workbench</td><td>L'éditeur moderne de HX Edit Unbound, au-dessus de HX Edit.</td></tr>
+<tr><td>Mode Focus</td><td>Le bloc sélectionné montré en grand dans sa scène ; inspiré de la vue Focus du Floor.</td></tr>
+<tr><td>Floor look</td><td>Les images et fonds affichés par l'éditeur et par le Floor.</td></tr>
+<tr><td>Art pack</td><td>Un ensemble d'images (real gear, rendus 3D, images de captures, scènes).</td></tr>
+<tr><td>DSP</td><td>L'un des deux processeurs du Floor, chacun rempli jusqu'à 75 unités par les blocs.</td></tr>
+<tr><td><code>.live.json</code></td><td>Le petit fichier développeur que le générateur de firmware fournit avec un firmware ; nécessaire pour envoyer des images au Floor.</td></tr>
+<tr><td>Preview</td><td>Une capture temporaire sur un bloc, par l'emplacement 128, jamais enregistrée sans votre accord.</td></tr>
+</table>
+
+</body>
+</html>

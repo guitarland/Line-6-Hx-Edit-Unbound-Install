@@ -1,0 +1,28 @@
+# Python / environments / builds
+.venv/
+**/__pycache__/
+*.py[cod]
+**/build/
+**/dist/
+*.egg-info/
+
+# Large compiled installers (upload these to GitHub Releases instead of Git commits; GitHub blocks files > 100 MB)
+*.dmg
+*.pkg
+*Setup*.zip
+HX-Edit-Unbound-Setup*.exe
+HX Edit v3.82 Installer.exe
+release-assets/
+
+# Optional downloaded packs and personal settings / secrets
+**/art/
+**/custom-names.csv
+**/settings.json
+**/tone3000-publishable-key
+**/.install-lang
+**/.install-meta
+
+# OS junk
+.DS_Store
+Thumbs.db
+Desktop.ini
