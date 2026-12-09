@@ -121,7 +121,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 <li><b>Installez d'abord le HX Edit 3.82 officiel</b> si ce n'est pas fait, avec le pilote Line 6, et lancez-le une fois avec le Floor branché pour vérifier qu'il le voit. Puis fermez-le.</li>
 <li><b>Lancez l'installeur.</b> Il n'est pas signé : Windows SmartScreen peut afficher un avertissement. Si vous faites confiance à la source, choisissez <i>Informations complémentaires</i>, puis <i>Exécuter quand même</i>.</li>
 <li><b>Langue</b> : français ou anglais (cela ne change que les textes de l'installeur).</li>
-<li><b>Dossier</b> : gardez celui par défaut, <code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code>. L'installation est par utilisateur : pas de demande d'administrateur.</li>
+<li><b>Dossier de destination</b> : l'installeur affiche toujours cette page, même lors d'une mise à jour. Le dossier proposé est <code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code> ; utilisez <i>Parcourir</i> pour choisir un autre dossier accessible en écriture pour votre compte. L'installation est par utilisateur, sans demande de droits administrateur. Pour une mise à jour, gardez le dossier d'installation existant.</li>
 <li><b>Raccourcis</b> : <i>Créer un raccourci sur le Bureau</i> et <i>Créer un raccourci dans le menu Démarrer</i> sont cochés par défaut.</li>
 <li><b>Module facultatif (décoché par défaut)</b> : <i>Installer le moteur de conversion NAM</i>. Il télécharge plusieurs centaines de Mo depuis Internet (PyTorch pour CPU, SciPy et l'entraîneur NAM). Ne le cochez que si vous voulez créer des versions allégées de captures sur ce PC (section 16). Vous pourrez l'ajouter plus tard en relançant l'installeur, ou l'éditeur propose lui-même les mêmes outils la première fois que vous utilisez <i>Make a lighter version</i>.</li>
 <li><b>Installer.</b> Cela prend quelques minutes : l'installeur embarque son propre environnement Python et les fichiers de l'éditeur.</li>
@@ -134,7 +134,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 <pre>HX-Edit-Unbound-Setup-Inno.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=C:\Users\VOUS\AppData\Local\Programs\HX Edit Unbound"</pre>
 <p>Mettez tout l'argument <code>/DIR=...</code> entre guillemets : le chemin contient des espaces. Sans guillemets, l'installeur ne lit que la partie avant le premier espace et s'installe dans le mauvais dossier. Ajoutez <code>/LOG=C:\chemin\setup.log</code> pour garder un journal d'installation.</p>
 <h3>Mise à jour</h3>
-<p>Fermez HX Edit Unbound, puis lancez le nouvel installeur par-dessus l'ancien. Les fichiers du programme sont remplacés ; votre bibliothèque, vos captures, vos images et vos réglages dans <code>%LOCALAPPDATA%\HX Edit NAM</code> sont conservés.</p>
+<p>Fermez HX Edit Unbound, puis lancez le nouvel installeur par-dessus l'ancien. La page du dossier réapparaît : gardez le dossier d'installation existant. Les fichiers du programme sont remplacés ; votre bibliothèque, vos captures, vos images et vos réglages dans <code>%LOCALAPPDATA%\HX Edit NAM</code> sont conservés.</p>
 <h3>Désinstallation</h3>
 <p>Paramètres Windows, Applications, <i>HX Edit Unbound</i>, Désinstaller. Cela ne retire que le programme : vos données dans <code>%LOCALAPPDATA%\HX Edit NAM</code> restent (supprimez ce dossier vous-même pour repartir de zéro). La désinstallation ne touche ni le HX Edit officiel, ni vos presets, ni le Floor.</p>
 

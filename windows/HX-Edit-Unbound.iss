@@ -11,6 +11,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+DisableDirPage=no
 AllowNoIcons=no
 PrivilegesRequired=lowest
 OutputDir=.

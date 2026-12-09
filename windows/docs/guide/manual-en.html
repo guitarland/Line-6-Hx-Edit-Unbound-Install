@@ -121,7 +121,7 @@ Stock Floor firmware; the NAM Pedal firmware (covered by automated tests only); 
 <li><b>Install the official HX Edit 3.82 first</b> if you have not, with the Line 6 driver, and start it once with the Floor connected to check that it sees the Floor. Then close it.</li>
 <li><b>Run the installer.</b> The installer is not code-signed, so Windows SmartScreen may warn you. If you trust the source, choose <i>More info</i>, then <i>Run anyway</i>.</li>
 <li><b>Language</b>: French or English (this only changes the installer's own text).</li>
-<li><b>Folder</b>: keep the default, <code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code>. It is a per-user install: no administrator prompt.</li>
+<li><b>Destination folder</b>: the installer always shows this page, including during updates. The default is <code>%LOCALAPPDATA%\Programs\HX Edit Unbound</code>; use <i>Browse</i> to choose another folder writable by your account. The install is per-user and does not request administrator rights. On an update, keep the existing installation folder.</li>
 <li><b>Shortcuts</b>: <i>Create a Desktop shortcut</i> and <i>Create a Start Menu shortcut</i> are ticked by default.</li>
 <li><b>Optional module (unticked by default)</b>: <i>Install NAM conversion engine</i>. It downloads several hundred MB from the Internet (PyTorch for CPU, SciPy and the NAM trainer). Tick it only if you want to make lighter versions of captures on this PC (section 16). You can add it later by running the installer again, or the editor itself offers to download the same tools the first time you use <i>Make a lighter version</i>.</li>
 <li><b>Install.</b> It takes a few minutes: the installer carries its own Python environment and the editor's files.</li>
@@ -134,7 +134,7 @@ Stock Floor firmware; the NAM Pedal firmware (covered by automated tests only); 
 <pre>HX-Edit-Unbound-Setup-Inno.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=C:\Users\YOU\AppData\Local\Programs\HX Edit Unbound"</pre>
 <p>Put the whole <code>/DIR=...</code> argument in quotes: the path contains spaces. Without quotes the installer reads only the part before the first space and installs into the wrong folder. Add <code>/LOG=C:\path\setup.log</code> to keep an installation log.</p>
 <h3>Updating</h3>
-<p>Close HX Edit Unbound, then run the new installer over the old one. The program files are replaced; your library, captures, pictures and settings in <code>%LOCALAPPDATA%\HX Edit NAM</code> are kept.</p>
+<p>Close HX Edit Unbound, then run the new installer over the old one. The destination page appears again; keep the existing installation folder. The program files are replaced; your library, captures, pictures and settings in <code>%LOCALAPPDATA%\HX Edit NAM</code> are kept.</p>
 <h3>Uninstalling</h3>
 <p>Windows Settings, Apps, <i>HX Edit Unbound</i>, Uninstall. This removes the program only: your data in <code>%LOCALAPPDATA%\HX Edit NAM</code> stays (delete that folder yourself if you want a clean start). Uninstalling does not touch the official HX Edit, your presets or the Floor.</p>
 
