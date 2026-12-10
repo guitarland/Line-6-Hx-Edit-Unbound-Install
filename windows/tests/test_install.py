@@ -114,6 +114,19 @@ class FirstLaunchTests(unittest.TestCase):
 class ScriptTests(unittest.TestCase):
     """I5: setup.ps1 and start.ps1 at the repository's root."""
 
+    def test_inno_uses_a_portable_runtime_instead_of_the_development_venv(self):
+        installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
+        launcher = (ROOT / 'HX-Edit-Unbound-Launcher.cs').read_text(encoding='utf-8-sig')
+        self.assertNotIn('Source: ".venv\\*"', installer)
+        self.assertIn('DestDir: "{app}\\runtime"', installer)
+        self.assertIn('"runtime"', launcher)
+
+    def test_inno_starts_the_launcher_through_windows_shell(self):
+        installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
+        launch = next(line for line in installer.splitlines()
+                      if line.startswith('Filename: "{app}\\{#MyAppExeName}"'))
+        self.assertIn('shellexec', launch)
+
     def test_setup_checks_and_installs_what_the_docs_name(self):
         setup = (REPO / 'setup.ps1').read_text(encoding='utf-8')
         self.assertTrue(setup.isascii())
@@ -131,7 +144,10 @@ class ScriptTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
+        ignore = REPO / '.gitignore'
+        if not ignore.is_file():
+            ignore = REPO.parent / '.gitignore'
+        self.assertRegex(ignore.read_text(encoding='utf-8'), r'(?m)^/?\.venv/$')
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
         # counts as a failure there even when redirected; each step checks its own exit code instead)
         self.assertIn("$ErrorActionPreference = 'Continue'", setup)
@@ -163,6 +179,11 @@ class ScriptTests(unittest.TestCase):
             self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
             self.assertIn('Would start: ', second.stdout)
             self.assertIn('start-hx-edit-nam.pyw" --unbound', second.stdout)
+            (folder / 'runtime').mkdir()
+            (folder / 'runtime' / 'pythonw.exe').write_bytes(b'')
+            portable = run()
+            self.assertEqual(portable.returncode, 0, portable.stdout + portable.stderr)
+            self.assertIn(str(folder / 'runtime' / 'pythonw.exe'), portable.stdout)
 
 
 if __name__ == '__main__':

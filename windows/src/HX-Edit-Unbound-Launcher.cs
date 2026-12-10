@@ -18,7 +18,9 @@ internal static class Launcher
             bool demo = Array.Exists(args, arg => String.Equals(arg, "--demo", StringComparison.OrdinalIgnoreCase));
             bool safe = Array.Exists(args, arg => String.Equals(arg, "--safe", StringComparison.OrdinalIgnoreCase));
             bool fullUnbound = Array.Exists(args, arg => String.Equals(arg, "--full-unbound", StringComparison.OrdinalIgnoreCase));
-            string python = Path.Combine(here, ".venv", "Scripts", demo ? "python.exe" : "pythonw.exe");
+            string python = Path.Combine(here, "runtime", demo ? "python.exe" : "pythonw.exe");
+            if (!File.Exists(python))
+                python = Path.Combine(here, ".venv", "Scripts", demo ? "python.exe" : "pythonw.exe");
             string arguments;
             if (!File.Exists(python))
             {

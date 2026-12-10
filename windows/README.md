@@ -24,6 +24,10 @@ If Windows says scripts are disabled, run them this way instead: `powershell -Ex
 
 More: [Setup in detail](docs/FLOOR-SETUP.md), including updating an existing clone and the TONE3000 key.
 
+## Building the Windows installer
+
+From the `windows` folder, run `setup.ps1` to prepare the development environment, install Inno Setup 6, then run `build-inno.ps1`. The script builds the launcher and packages a standalone Python runtime and its dependencies. Users of the resulting installer do not need a separate Python installation. The compiler can also use an existing development interpreter via `build-inno.ps1 -Python <path>`.
+
 ## Four layouts
 
 Pick one from the menu at the top left; the editor opens in the one you used last.

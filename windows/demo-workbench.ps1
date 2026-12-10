@@ -6,7 +6,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Python = Join-Path $Here '.venv\Scripts\python.exe'
+$Python = Join-Path $Here 'runtime\python.exe'
+if (-not (Test-Path -LiteralPath $Python)) { $Python = Join-Path $Here '.venv\Scripts\python.exe' }
 $Launcher = Join-Path $Here 'src\workbench_demo.py'
 
 if (-not (Test-Path -LiteralPath $Python)) {

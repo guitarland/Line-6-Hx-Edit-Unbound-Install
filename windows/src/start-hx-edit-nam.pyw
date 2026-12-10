@@ -1,6 +1,7 @@
 """Start the local HX Edit Unbound build and service the IR import converter."""
 
 import argparse
+from contextlib import contextmanager
 import ctypes
 from datetime import datetime
 import json
@@ -110,6 +111,19 @@ def trace(payload):
             log.write(line + '\n')
     except OSError:
         pass
+
+
+@contextmanager
+def startup_stage(stage):
+    started = time.monotonic()
+    trace({'type': 'startupStage', 'stage': stage, 'state': 'start'})
+    succeeded = False
+    try:
+        yield
+        succeeded = True
+    finally:
+        trace({'type': 'startupStage', 'stage': stage, 'state': 'done' if succeeded else 'failed',
+               'ms': round((time.monotonic() - started) * 1000)})
 
 
 def startup_line(firmware, library, primed, problem=None):
@@ -230,7 +244,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
         raise ValueError('Navigation requires the Floor reference profile.')
     library = library if library is not None else Library()
     if (exe.parent / 'res' / 'icons_models' / 'NAMCAP_green_screamer.png').is_file():
-        library.publish_pictures(exe.parent / 'res' / 'icons_models')   # uploads reach the NAM model lists
+        with startup_stage('publish-pictures'):
+            library.publish_pictures(exe.parent / 'res' / 'icons_models')   # uploads reach the NAM model lists
     primed = None               # the library index's result (prime_library), for the startup line and the Workbench
     if navigation:
         from floor_inventory import prime_library
@@ -239,9 +254,11 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
         from uuid import uuid4
         # Fail before an editor/device session starts if its library presentation
         # cannot be built. Packaged builds include the matching compiled helper.
-        prepare_sidebar()
+        with startup_stage('prepare-sidebar'):
+            prepare_sidebar()
         # Offline conversion precedes spawning HX Edit, never its native event callback.
-        primed = prime_library(library, CONVERTER, Path(workspace) / 'library-index', timeout=120)
+        with startup_stage('prime-library'):
+            primed = prime_library(library, CONVERTER, Path(workspace) / 'library-index', timeout=120)
     # What this launch found, said rather than swallowed (v0.7.2): one "startup" line in trace.log; the Workbench says
     # when the library cannot be used (workbench.library_problem: not "No captures yet") and when the Floor did not say
     # which firmware it runs (workbench.firmware_notice). None of it ever stops a launch.
@@ -283,7 +300,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
             nam_catalog.choose_model_art(exe.parent / 'res', nam_catalog.load_settings().get('chainModelArt') is True)
         except OSError as error:
             print(f'Chain pictures not changed: {error}')
-    pid = device.spawn([str(exe)], cwd=str(exe.parent))
+    with startup_stage('spawn-editor'):
+        pid = device.spawn([str(exe)], cwd=str(exe.parent))
     try:
         session = device.attach(pid)
         detached = Event()
@@ -382,8 +400,12 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                      " catch (error) { send({type: 'toneTrace', reason: 'focus-view', stage: 'unavailable', error: String(error.message)}); }")
         from dsp_costs import NAM_ENGINES
         binding_options = {'supportedEngines': list(NAM_ENGINES)}
+        probe = ''
+        if os.environ.get('HX_EDIT_CRASH_TRACE') == '1':
+            probe = (ROOT / 'abort_probe.js').read_text(encoding='utf-8')
+            probe += '\nconst abortProbe = installAbortProbe(' + json.dumps(str(TRACE)) + ');\n'
         script = session.create_script(
-            f"{before}{view}\n{imports}\n{tone}\n{initialize}const namView = installNamView({json.dumps(profiles)}, {sidebar_width()}, {json.dumps(ir_parameters(exe.parent / 'res'))}, {json.dumps(options)});"
+            f"{probe}{before}{view}\n{imports}\n{tone}\n{initialize}const namView = installNamView({json.dumps(profiles)}, {sidebar_width()}, {json.dumps(ir_parameters(exe.parent / 'res'))}, {json.dumps(options)});"
             # Every NAM engine the firmware may have (A2 Lite, Pedal, Lite 16): a version put on its block is bound to it.
             f"\nconst targetBinding = {f'installTargetBinding({json.dumps(binding_options)})' if navigation else 'null'};"
             f"\nconst toneView = installToneView({json.dumps(nam_modes.tiles(firmware))}, {json.dumps(options)}, targetBinding);{after}\nsend({{ type: 'ready' }});"
@@ -1132,7 +1154,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                 trace({key: payload.get(key) for key in ('type', 'stage', 'kind', 'cleared', 'kept', 'slot', 'round', 'error')})
                 if workbench is not None and payload.get('stage') == 'done' and isinstance(payload.get('text'), str) and payload['text']:
                     workbench.notice(payload['text'])
-            if payload.get('type') in {'toneTrace', 'navigationBanner', 'automaticSlotStatus', 'floorInventoryPresentation',
+            if payload.get('type') in {'abortProbe', 'toneTrace', 'navigationBanner', 'automaticSlotStatus', 'floorInventoryPresentation',
                                        'focusBounds',
                                        'dspMeterLayout', 'windowKeeper', 'menuRow', 'menuDark', 'presetUsage', 'pickerSide', 'favoritesRemoved',
                                        'libraryConnectionGuard', 'librarySlotEvidenceResult'}:
@@ -1353,8 +1375,9 @@ def main():
     if not CONVERTER.is_file():
         raise FileNotFoundError('Keep the helix-lt-nam checkout next to this editor\'s folder for the built-in converter.')
 
-    profiles, scan_error = startup_profiles(floor_reference=args.floor_reference,
-        scan=scan_profiles, converter_directory=CONVERTER.parent, hx_nam=args.hx_nam)
+    with startup_stage('detect-profiles'):
+        profiles, scan_error = startup_profiles(floor_reference=args.floor_reference,
+            scan=scan_profiles, converter_directory=CONVERTER.parent, hx_nam=args.hx_nam)
 
     firmware = 'plain' if args.hx_nam or args.floor_reference else ask_firmware()
     (ROOT / 'build').mkdir(exist_ok=True)
@@ -1367,18 +1390,22 @@ def main():
             # else the basic NAM firmware (floor_firmware.detect). "floorFirmwareAsk": false skips asking.
             # (kept for run_editor: what the Floor runs, where it came from for trace.log, and the Workbench's notice when
             # it did not answer; it was never set before v0.7.2, so run_editor always fell back to the copy's record)
-            FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent)
+            with startup_stage('detect-firmware'):
+                FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent)
             print(f'Floor firmware: {floor.describe()} ({floor.source})')
             # (after that question, which uses the same link: the Floor read for Art packs and a waiting look change)
             floor_work = floor_start_work()
-        exe = prepare_copy(workspace, scan_error, hx_nam=args.hx_nam, floor=floor)
+        with startup_stage('prepare-copy'):
+            exe = prepare_copy(workspace, scan_error, hx_nam=args.hx_nam, floor=floor)
         if args.navigation:
             from nav_resources import patch_navigation_resources, patch_library_navigation
-            patch_navigation_resources(exe.parent)
-            patch_library_navigation(exe.parent)
+            with startup_stage('navigation-resources'):
+                patch_navigation_resources(exe.parent)
+                patch_library_navigation(exe.parent)
         if args.nam_category:
             from nam_catalog import choose_model_art, load_settings, patch_model_art, patch_nam_category, real_gear_art
-            patch_nam_category(exe.parent / 'res')
+            with startup_stage('nam-category'):
+                patch_nam_category(exe.parent / 'res')
             # "Chain pictures" (Classic's chooser, Reveal B12): HX Edit's own icons unless "3D gear" was chosen
             # (settings.json "chainModelArt": true). HX Edit's block list and grid show the same set: it reads them from
             # its own picture files, so the chosen set goes into this launch's copy (both are kept there,
@@ -1387,10 +1414,12 @@ def main():
             # names" on and a real-gear art folder on this PC (nam_catalog.real_gear_art), its pictures stand in for the
             # renders it has, made at HX Edit's sizes in this copy only.
             if not args.stock_model_art:
-                patch_model_art(exe.parent / 'res', real_gear_art(load_settings()))
-                choose_model_art(exe.parent / 'res', load_settings().get('chainModelArt') is True)
+                with startup_stage('model-art'):
+                    patch_model_art(exe.parent / 'res', real_gear_art(load_settings()))
+                    choose_model_art(exe.parent / 'res', load_settings().get('chainModelArt') is True)
         if args.floor_reference:
-            floor_work.join()                       # (the read is capped; a look change takes seconds)
+            with startup_stage('floor-work'):
+                floor_work.join()                   # (the read is capped; a look change takes seconds)
         run_editor(exe, workspace, device, profiles, firmware, floor_reference=args.floor_reference,
                    tone_window=args.tone_window, navigation=args.navigation)
     if args.floor_reference:

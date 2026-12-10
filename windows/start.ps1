@@ -40,7 +40,8 @@ if ($Demo) {
   exit $LASTEXITCODE
 }
 
-$Pythonw = Join-Path $Here '.venv\Scripts\pythonw.exe'
+$Pythonw = Join-Path $Here 'runtime\pythonw.exe'
+if (-not (Test-Path -LiteralPath $Pythonw)) { $Pythonw = Join-Path $Here '.venv\Scripts\pythonw.exe' }
 $Launcher = Join-Path $Here 'src\start-hx-edit-nam.pyw'
 if ($Safe -and ($FullUnbound -or $Unbound)) { throw 'Choose one launch profile.' }
 $HardwareArguments = if ($Safe) { @('--floor-reference') } else { @('--unbound') }
