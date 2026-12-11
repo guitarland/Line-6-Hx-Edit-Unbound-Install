@@ -2,7 +2,7 @@
   <img src="images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
 </p>
 
-<h1 align="center">Line 6 HX Edit Unbound &mdash; Windows &amp; macOS Installers</h1>
+<h1 align="center">Line 6 HX Edit Unbound 1.1 &mdash; Windows &amp; macOS Installers</h1>
 
 <p align="center">
   Installers, scripts, full source code, companion tools, and bilingual documentation (EN / FR) for <b>Windows</b> and <b>macOS</b> in two separate folders.
