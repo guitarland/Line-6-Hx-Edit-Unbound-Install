@@ -27,9 +27,9 @@
 </p>
 
 <p align="center">
-  <img src="images/tone 3000 menu Key.jpg" alt="Built-in Functional Tuner" width="900"><br>
-  <img src="images/tone 3000 Key.jpg" alt="Built-in Functional Tuner" width="376"><br>
   <em>Added the API public key function for Tone3000 to the main menu</em>
+  <img src="images/tone 3000 menu Key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
+  <img src="images/tone 3000 Key.jpg" alt="Check API Key" width="900"><br>
 </p>
   
 ---
