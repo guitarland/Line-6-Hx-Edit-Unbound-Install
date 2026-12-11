@@ -121,11 +121,10 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('DestDir: "{app}\\runtime"', installer)
         self.assertIn('"runtime"', launcher)
 
-    def test_inno_starts_the_launcher_through_windows_shell(self):
+    def test_inno_does_not_auto_launch_and_sets_icon(self):
         installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        launch = next(line for line in installer.splitlines()
-                      if line.startswith('Filename: "{app}\\{#MyAppExeName}"'))
-        self.assertIn('shellexec', launch)
+        self.assertNotIn('Filename: "{app}\\{#MyAppExeName}"', installer)
+        self.assertIn('IconFilename: "{app}\\HX-Edit-Unbound.ico"', installer)
 
     def test_setup_checks_and_installs_what_the_docs_name(self):
         setup = (REPO / 'setup.ps1').read_text(encoding='utf-8')
@@ -144,10 +143,7 @@ class ScriptTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        ignore = REPO / '.gitignore'
-        if not ignore.is_file():
-            ignore = REPO.parent / '.gitignore'
-        self.assertRegex(ignore.read_text(encoding='utf-8'), r'(?m)^/?\.venv/$')
+        self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
         # counts as a failure there even when redirected; each step checks its own exit code instead)
         self.assertIn("$ErrorActionPreference = 'Continue'", setup)

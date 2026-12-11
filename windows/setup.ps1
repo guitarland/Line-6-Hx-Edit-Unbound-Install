@@ -5,7 +5,8 @@
 .DESCRIPTION
   Checks Windows (64-bit), the official HX Edit 3.82, Python 3.10+ (64-bit) and Git; puts the converter
   (andreidevs/helix-lt-nam, a fixed commit) next to this folder; makes the Python environment (.venv) with the
-  packages the editor needs; offers the sharper gear pictures; asks once for your TONE3000 Publishable Key.
+  packages the editor needs and safely rebuilds it if its Python installation has moved; offers the sharper gear
+  pictures; asks once for your TONE3000 Publishable Key.
   HX Edit itself is never copied or changed here: each launch makes its own copy from your install.
 
 .PARAMETER Art
@@ -49,7 +50,7 @@ function Skip([string]$text) { Write-Host "  --  $text" -ForegroundColor DarkGra
 function Stop-Setup([string]$text) {
   Write-Host ''
   Write-Host $text -ForegroundColor Yellow
-  Write-Host 'Nothing else was changed. Run .\setup.ps1 again once that is done.'
+  Write-Host 'Setup stopped here. Fix the issue above, then run .\setup.ps1 again.'
   exit 1
 }
 function Ask-YesNo([string]$question) {
@@ -87,23 +88,39 @@ Done "HX Edit 3.82 found in $HxEditFolder"
 $py = Get-Command py -ErrorAction SilentlyContinue
 if (-not $py) {
   Stop-Setup ('Python was not found. Install Python 3.10 or newer (64-bit) from https://www.python.org/downloads/windows/ ' +
-              '(keep "py launcher" ticked), then run setup again.')
+              '(keep "py launcher" ticked), then close/reopen PowerShell and run setup again.')
 }
-$pyInfo = & py -3 -c "import struct, sys; print('%d.%d %d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P') * 8))" 2>$null
-if ($LASTEXITCODE -ne 0 -or -not $pyInfo) {
-  Stop-Setup 'Python 3 did not start. Install Python 3.10 or newer (64-bit) from https://www.python.org/downloads/windows/.'
+# Prefer Python 3.13 for the broadest wheel compatibility; try 3.14 next, then supported older versions.
+# Keeping the exact launcher selector also ensures the .venv is recreated against this interpreter.
+$PythonSpec = $null
+$PythonInfo = $null
+foreach ($candidate in @('3.13', '3.14', '3.12', '3.11', '3.10')) {
+  $info = & $py.Source ("-" + $candidate) -c "import struct, sys; print('%d.%d %d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P') * 8))" 2>$null
+  if ($LASTEXITCODE -eq 0 -and $info) {
+    $line = ($info | Select-Object -Last 1).Trim()
+    $parts = $line.Split(' ')
+    if ($parts.Count -eq 2 -and $parts[0] -eq $candidate -and $parts[1] -eq '64') {
+      $PythonSpec = "-" + $candidate
+      $PythonInfo = $line
+      break
+    }
+  }
 }
-$version, $bits = ($pyInfo | Select-Object -Last 1).Trim().Split(' ')
-$major, $minor = $version.Split('.') | ForEach-Object { [int]$_ }
-if ($major -lt 3 -or ($major -eq 3 -and $minor -lt 10) -or $bits -ne '64') {
-  Stop-Setup ("Python $version ($bits-bit) is too old or not 64-bit. Install Python 3.10 or newer (64-bit) from " +
-              'https://www.python.org/downloads/windows/, then run setup again.')
+if (-not $PythonSpec) {
+  Stop-Setup ('No supported 64-bit Python 3.10+ was found through the Python launcher. Install Python 3.13 (recommended) ' +
+              'from https://www.python.org/downloads/windows/, keeping "py launcher" ticked, then run setup again.')
 }
-Done "Python $version (64-bit)"
+$PythonVersion = ($PythonInfo -split ' ')[0]
+$PythonBase = & $py.Source $PythonSpec -c "import os, sys; print(os.path.normcase(os.path.realpath(sys.base_prefix)))" 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $PythonBase) {
+  Stop-Setup "Python $PythonVersion could not report its installation path. Repair or reinstall Python, then run setup again."
+}
+$PythonBase = ($PythonBase | Select-Object -Last 1).Trim()
+Done "Python $PythonVersion (64-bit) via py $PythonSpec"
 
 # 4. Git
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-  Stop-Setup 'Git was not found. Install Git from https://git-scm.com/download/win, then run setup again.'
+  Stop-Setup 'Git was not found. Install Git from https://git-scm.com/download/win, close/reopen PowerShell, then run setup again.'
 }
 Done 'Git found'
 
@@ -161,17 +178,80 @@ if ((Test-Path -LiteralPath (Join-Path $FloorTools 'helix-floor\floor\auto\floor
 # 6. The Python environment (.venv) and its packages
 $Venv = Join-Path $Here '.venv'
 $VenvPython = Join-Path $Venv 'Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $VenvPython)) {
-  Say '  ..  Making the Python environment (.venv)'
-  & py -3 -m venv $Venv
-  if ($LASTEXITCODE -ne 0) { Stop-Setup 'Python could not make the environment in .venv.' }
+
+# Only ever remove the exact .venv directory directly under this script's folder. Refuse files,
+# junctions/symlinks, or any path that does not resolve as a child of $Here.
+function Assert-SafeProjectVenv([string]$path) {
+  $rootPath = [IO.Path]::GetFullPath($Here).TrimEnd('\')
+  $root = $rootPath + '\'
+  $full = [IO.Path]::GetFullPath($path)
+  $parent = [IO.Path]::GetDirectoryName($full)
+  if (-not $full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or
+      -not $parent.Equals($rootPath, [StringComparison]::OrdinalIgnoreCase) -or
+      [IO.Path]::GetFileName($full) -ne '.venv') {
+    Stop-Setup "Refusing to modify an unexpected virtual-environment path: $full"
+  }
+  if (Test-Path -LiteralPath $full) {
+    $item = Get-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue
+    if (-not $item -or -not $item.PSIsContainer -or
+        (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {
+      Stop-Setup "The project .venv path is not a normal folder (or is a link): $full. Move it aside manually, then run setup again."
+    }
+  }
 }
+
+function Test-ProjectVenv([string]$pythonPath) {
+  if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) { return $false }
+  $probe = "import os, sys; print('|'.join((os.path.normcase(os.path.realpath(sys.prefix)), os.path.normcase(os.path.realpath(sys.base_prefix)), '%d.%d' % sys.version_info[:2], str(__import__('struct').calcsize('P') * 8))))"
+  $result = & $pythonPath -c $probe 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $result) { return $false }
+  $fields = ($result | Select-Object -Last 1).Trim().Split('|')
+  if ($fields.Count -ne 4) { return $false }
+  $venvRoot = [IO.Path]::GetFullPath($Venv).TrimEnd('\')
+  $reportedPrefix = [IO.Path]::GetFullPath($fields[0]).TrimEnd('\')
+  $reportedBase = [IO.Path]::GetFullPath($fields[1]).TrimEnd('\')
+  $expectedBase = [IO.Path]::GetFullPath($PythonBase).TrimEnd('\')
+  return ($reportedPrefix.Equals($venvRoot, [StringComparison]::OrdinalIgnoreCase) -and
+          $reportedBase.Equals($expectedBase, [StringComparison]::OrdinalIgnoreCase) -and
+          $fields[2] -eq $PythonVersion -and $fields[3] -eq '64' -and
+          (Test-Path -LiteralPath $reportedBase -PathType Container))
+}
+
+Assert-SafeProjectVenv $Venv
+$rebuildVenv = $false
+if (Test-Path -LiteralPath $Venv) {
+  if (Test-ProjectVenv $VenvPython) {
+    Skip "The .venv is valid and uses Python $PythonVersion"
+  } else {
+    Say '  ..  The existing .venv is broken or points to a different/missing Python installation.'
+    $rebuildVenv = $true
+  }
+} else {
+  $rebuildVenv = $true
+}
+if ($rebuildVenv) {
+  if (Test-Path -LiteralPath $Venv) {
+    # Repeat the safety check immediately before deletion; never delete the project or a linked folder.
+    Assert-SafeProjectVenv $Venv
+    Say '  ..  Replacing only the project .venv folder'
+    Remove-Item -LiteralPath $Venv -Recurse -Force -ErrorAction Stop
+  }
+  Say "  ..  Making the Python environment (.venv) with Python $PythonVersion"
+  & $py.Source $PythonSpec -m venv $Venv
+  if ($LASTEXITCODE -ne 0 -or -not (Test-ProjectVenv $VenvPython)) {
+    Stop-Setup "Python could not make a working .venv with Python $PythonVersion. Check that installation, then run setup again."
+  }
+  Done 'Python environment created'
+}
+
 & $VenvPython -c "import frida, msgpack, numpy, PIL, sounddevice, soundfile, usb, libusb_package; assert frida.__version__ == '17.5.2'" 2>$null
 if ($LASTEXITCODE -eq 0) { Skip 'The Python packages are already installed' }
 else {
   Say '  ..  Installing the Python packages (a minute or two)'
   & $VenvPython -m pip install --quiet --disable-pip-version-check @Packages
-  if ($LASTEXITCODE -ne 0) { Stop-Setup 'Installing the Python packages failed. Check the internet connection.' }
+  if ($LASTEXITCODE -ne 0) {
+    Stop-Setup "Installing the Python packages failed for Python $PythonVersion. Check internet access and package support for this Python version, then run setup again."
+  }
   Done 'Python packages installed'
 }
 

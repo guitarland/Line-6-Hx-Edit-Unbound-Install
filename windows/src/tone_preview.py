@@ -26,8 +26,8 @@ from tone_browser import ToneBrowser
 
 
 CARD = Path(__file__).with_name('tone_card.html')
-KEY_HELP = ('Set T3K_PUBLISHABLE_KEY to the publishable key from TONE3000 → Settings → API Keys '
-            'and restart HX Edit Unbound.')
+KEY_HELP = ('Set a TONE3000 Publishable Key with the TONE3000 key button, or set T3K_PUBLISHABLE_KEY. '
+            'Find it under TONE3000 → Settings → API Keys; never use a Secret Key.')
 # The key saved once (setup.ps1 asks for it), read when T3K_PUBLISHABLE_KEY is not set: as the macOS launcher reads its
 # own (start-hx-edit-nam-macos.py, Application Support).
 KEY_FILE = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'tone3000-publishable-key'
@@ -217,6 +217,8 @@ def render_card(tone=None, models=(), library=False, tray=False):
         options=''.join(f'<option value="{int(model["id"])}">{escape(model["name"])}</option>'
                         for model in models),
         library='' if library else 'hidden',
+        key_saved='true' if publishable_key(environ={}, key_file=KEY_FILE) else 'false',
+        key_environment='true' if (os.environ.get('T3K_PUBLISHABLE_KEY') or '').strip() else 'false',
         tray='data-tray' if tray else '',
     )
 
@@ -459,7 +461,7 @@ class TonePreview:
         browser = self.browser
         if (not self.workbench and self.bounds_override is not None and browser is not None and isinstance(action, str)
                 and re.fullmatch(r'keep:\d{1,6}|save:\d{1,6}:\d{1,3}|end|target:[01]:block\d{1,2}|model:\d{1,12}|'
-                                 r'replace:\d{1,3}|auditionSelected|retry|source', action)):
+                                 r'replace:\d{1,3}|auditionSelected|retry|source|keyDelete|keySave:t3k_pub_\S+', action)):
             browser.actions.put(action)
             return True
         return False
@@ -845,6 +847,8 @@ class TonePreview:
                     # (the window's bottom bar is gone in the Workbench, U1: its line, its slot to replace when every
                     # User IR slot is taken, Try again after a failed catalog)
                     'said': said[0], 'busy': said[1],
+                    'key_saved': bool(publishable_key(environ={}, key_file=KEY_FILE)),
+                    'key_environment': bool((os.environ.get('T3K_PUBLISHABLE_KEY') or '').strip()),
                     'replace': [[int(n), str(name)] for n, name in (taken or [])][:128],
                     'can_retry': browse_failed[0]}
             self._to_workbench('tone', data)
@@ -927,7 +931,9 @@ class TonePreview:
                          levelPage=level_page, lookPage=look_page,
                          look=look_view() if look_page else None,
                          can_install=self.navigation and bool(self.navigation_state.get('bound')) and
-                         not self.navigation_state.get('preview') and not self.navigation_state.get('quarantined'))
+                         not self.navigation_state.get('preview') and not self.navigation_state.get('quarantined'),
+                         key_saved=bool(publishable_key(environ={}, key_file=KEY_FILE)),
+                         key_environment=bool((os.environ.get('T3K_PUBLISHABLE_KEY') or '').strip()))
 
         def slot_usage_now():
             try:
@@ -1672,6 +1678,31 @@ class TonePreview:
                 if leveling is not None and 'levelChanged' in action:
                     view = leveling.view()
                     status(view['progress'] or view['message'], busy=bool(view['running']))
+                continue
+            if isinstance(action, str) and action.startswith('keySave:'):
+                entered = action[len('keySave:'):].strip()
+                if not re.fullmatch(r't3k_pub_\S+', entered):
+                    status('That is not a TONE3000 Publishable Key. It must start with t3k_pub_; Secret Keys are not accepted.')
+                    continue
+                try:
+                    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    KEY_FILE.write_text(entered, encoding='utf-8')
+                    # Keep the established environment-variable precedence. The active browser session is not
+                    # retargeted mid-authentication; after closing/reopening TONE3000 the saved key is read anew.
+                    status('TONE3000 Publishable Key saved locally. Reopen TONE3000 to use the saved key; never enter a Secret Key.' +
+                           (' T3K_PUBLISHABLE_KEY still takes precedence.'
+                            if (os.environ.get('T3K_PUBLISHABLE_KEY') or '').strip() else ''))
+                except OSError as error:
+                    status(f'Could not save the TONE3000 key: {error}')
+                continue
+            if action == 'keyDelete':
+                try:
+                    KEY_FILE.unlink(missing_ok=True)
+                    status('Saved TONE3000 Publishable Key deleted. Reopen TONE3000 for the change to take effect.' +
+                           (' T3K_PUBLISHABLE_KEY is still set and takes precedence.'
+                            if (os.environ.get('T3K_PUBLISHABLE_KEY') or '').strip() else ''))
+                except OSError as error:
+                    status(f'Could not delete the saved TONE3000 key: {error}')
                 continue
             if self.navigation and isinstance(action, str) and re.fullmatch(r'target:[01]:block\d{1,2}', action):
                 # the Plays on row (the tray, the popped window's side panel): the block the preview plays on. While a

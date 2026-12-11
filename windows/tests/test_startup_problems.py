@@ -214,53 +214,6 @@ class StartupLineTests(unittest.TestCase):
         self.folder = Path(temp.name) / 'NAM Library'
         self.launcher = launcher_module()
 
-    @unittest.skipUnless(NODE, 'node is not installed')
-    def test_abort_probe_guards_the_binary_and_records_only_module_offsets(self):
-            result = run_js(['abort_probe.js'], r'''(() => {
-                const sent = [], writes = [];
-                let hook = null, valid = true;
-                class P {
-                    constructor(value) { this.value = value; }
-                    add(value) { return new P(this.value + value); }
-                    sub(other) { return new P(this.value - other.value); }
-                    toString() { return '0x' + this.value.toString(16); }
-                    readByteArray() { return Uint8Array.from(valid ? [0xe8,0x61,0x01,0x01,0x00,0x85,0xc0,0x74,0x08,0x6a,0x16] : Array(11).fill(0)).buffer; }
-                }
-                globalThis.Process = {arch: 'ia32', mainModule: {base: new P(0x400000)},
-                    findModuleByAddress: () => ({name: 'HX Edit NAM.exe', base: new P(0x400000)})};
-                globalThis.Interceptor = {attach: (target, callbacks) => { hook = callbacks; return {target: target.toString()}; }};
-                globalThis.Backtracer = {ACCURATE: 1};
-                globalThis.Thread = {backtrace: () => [new P(0x520000)]};
-                globalThis.File = class { constructor(path, mode) { this.path = path; this.mode = mode; }
-                    write(text) { writes.push(JSON.parse(text)); } flush() {} close() {} };
-                globalThis.send = event => sent.push(event);
-                const installed = installAbortProbe('trace.log');
-                hook.onEnter.call({context: {}, returnAddress: new P(0x520000)});
-                valid = false;
-                const refused = installAbortProbe('trace.log');
-                return {target: installed.target, event: writes[0], stages: sent.map(event => event.stage), refused};
-            })()''')
-            self.assertEqual(result['target'], '0xa2ebf4')
-            self.assertEqual(result['event']['caller'], {'module': 'HX Edit NAM.exe', 'offset': '0x120000'})
-            self.assertEqual(result['event']['frames'], [{'module': 'HX Edit NAM.exe', 'offset': '0x120000'}])
-            self.assertEqual(result['stages'], ['installed', 'abort', 'unavailable'])
-            self.assertIsNone(result['refused'])
-
-    def test_startup_stage_records_duration_and_failures(self):
-        with patch.object(self.launcher, 'trace') as log, \
-             patch.object(self.launcher.time, 'monotonic', side_effect=[10.0, 10.25, 20.0, 20.5]):
-            with self.launcher.startup_stage('copy'):
-                pass
-            with self.assertRaisesRegex(ValueError, 'failure'):
-                with self.launcher.startup_stage('art'):
-                    raise ValueError('failure')
-        self.assertEqual([call.args[0] for call in log.call_args_list], [
-            {'type': 'startupStage', 'stage': 'copy', 'state': 'start'},
-            {'type': 'startupStage', 'stage': 'copy', 'state': 'done', 'ms': 250},
-            {'type': 'startupStage', 'stage': 'art', 'state': 'start'},
-            {'type': 'startupStage', 'stage': 'art', 'state': 'failed', 'ms': 500},
-        ])
-
     def test_one_line_with_the_firmware_the_library_and_the_index(self):
         library = kept_library(self.folder, (SECRET, 'Another'))
         primed = {'indexed': 0, 'timedOut': False,
@@ -293,8 +246,7 @@ class StartupLineTests(unittest.TestCase):
         script.on.side_effect = lambda name, callback: events.__setitem__(name, callback)
         script.load.side_effect = lambda: events['message']({'type': 'send', 'payload': {'type': 'ready'}}, None)
         device.resume.side_effect = lambda _: callbacks['detached']()
-        with patch.dict(os.environ, {'HX_EDIT_CRASH_TRACE': '1'}), \
-             patch('nam_catalog.ir_parameters', return_value={}), \
+        with patch('nam_catalog.ir_parameters', return_value={}), \
              patch('nam_catalog.sidebar_width', return_value=320), \
              patch('floor_inventory.prime_library', return_value=primed), \
              patch('navigation_host.NavigationHost'), patch('nam_sidebar.prepare_sidebar'), \
@@ -303,7 +255,6 @@ class StartupLineTests(unittest.TestCase):
             exe = Path(self.folder.parent, 'copy', 'HX Edit.exe')
             launcher.run_editor(exe, self.folder.parent, device, {}, floor_reference=True, navigation=True,
                                 library=library)
-        self.assertIn('installAbortProbe(', session.create_script.call_args.args[0])
         lines = [json.loads(line) for line in launcher.TRACE.read_text(encoding='utf-8').splitlines()]
         startup = [line for line in lines if line.get('type') == 'startup']
         self.assertEqual(len(startup), 1, startup)

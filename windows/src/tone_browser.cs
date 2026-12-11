@@ -897,7 +897,7 @@ sealed class ToneBrowser : Form
     internal static bool IsSideAction(string action)
     {
         return action != null && Regex.IsMatch(action,
-            @"^(end|keep:\d{1,6}|save:\d{1,6}:\d{1,3}|target:[01]:block\d{1,2}|model:\d{1,12}|replace:\d{1,3}|auditionSelected|retry|source)$");
+            @"^(end|keep:\d{1,6}|save:\d{1,6}:\d{1,3}|target:[01]:block\d{1,2}|model:\d{1,12}|replace:\d{1,3}|auditionSelected|retry|source|keyDelete|keySave:t3k_pub_\S+)$");
     }
 
     void HandleSideAction(string action)

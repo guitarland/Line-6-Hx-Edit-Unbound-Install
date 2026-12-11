@@ -1,7 +1,6 @@
 """Start the local HX Edit Unbound build and service the IR import converter."""
 
 import argparse
-from contextlib import contextmanager
 import ctypes
 from datetime import datetime
 import json
@@ -77,6 +76,15 @@ def claim_launch(name=LAUNCH_LOCK):
     return True
 
 
+def release_launch():
+    """Release the launch mutex once the editor window has closed (before slow closing cleanup)."""
+    global _launch_lock
+    if _launch_lock and os.name == 'nt':
+        from ctypes import wintypes
+        ctypes.WinDLL('kernel32', use_last_error=True).CloseHandle(wintypes.HANDLE(_launch_lock))
+        _launch_lock = None
+
+
 def show_running_editor():
     """Bring the editor of the launch already running forward (when its window exists yet)."""
     window = editor_window()
@@ -111,19 +119,6 @@ def trace(payload):
             log.write(line + '\n')
     except OSError:
         pass
-
-
-@contextmanager
-def startup_stage(stage):
-    started = time.monotonic()
-    trace({'type': 'startupStage', 'stage': stage, 'state': 'start'})
-    succeeded = False
-    try:
-        yield
-        succeeded = True
-    finally:
-        trace({'type': 'startupStage', 'stage': stage, 'state': 'done' if succeeded else 'failed',
-               'ms': round((time.monotonic() - started) * 1000)})
 
 
 def startup_line(firmware, library, primed, problem=None):
@@ -244,8 +239,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
         raise ValueError('Navigation requires the Floor reference profile.')
     library = library if library is not None else Library()
     if (exe.parent / 'res' / 'icons_models' / 'NAMCAP_green_screamer.png').is_file():
-        with startup_stage('publish-pictures'):
-            library.publish_pictures(exe.parent / 'res' / 'icons_models')   # uploads reach the NAM model lists
+        library.publish_pictures(exe.parent / 'res' / 'icons_models')   # uploads reach the NAM model lists
     primed = None               # the library index's result (prime_library), for the startup line and the Workbench
     if navigation:
         from floor_inventory import prime_library
@@ -254,11 +248,9 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
         from uuid import uuid4
         # Fail before an editor/device session starts if its library presentation
         # cannot be built. Packaged builds include the matching compiled helper.
-        with startup_stage('prepare-sidebar'):
-            prepare_sidebar()
+        prepare_sidebar()
         # Offline conversion precedes spawning HX Edit, never its native event callback.
-        with startup_stage('prime-library'):
-            primed = prime_library(library, CONVERTER, Path(workspace) / 'library-index', timeout=120)
+        primed = prime_library(library, CONVERTER, Path(workspace) / 'library-index', timeout=120)
     # What this launch found, said rather than swallowed (v0.7.2): one "startup" line in trace.log; the Workbench says
     # when the library cannot be used (workbench.library_problem: not "No captures yet") and when the Floor did not say
     # which firmware it runs (workbench.firmware_notice). None of it ever stops a launch.
@@ -300,8 +292,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
             nam_catalog.choose_model_art(exe.parent / 'res', nam_catalog.load_settings().get('chainModelArt') is True)
         except OSError as error:
             print(f'Chain pictures not changed: {error}')
-    with startup_stage('spawn-editor'):
-        pid = device.spawn([str(exe)], cwd=str(exe.parent))
+    pid = device.spawn([str(exe)], cwd=str(exe.parent))
     try:
         session = device.attach(pid)
         detached = Event()
@@ -400,12 +391,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                      " catch (error) { send({type: 'toneTrace', reason: 'focus-view', stage: 'unavailable', error: String(error.message)}); }")
         from dsp_costs import NAM_ENGINES
         binding_options = {'supportedEngines': list(NAM_ENGINES)}
-        probe = ''
-        if os.environ.get('HX_EDIT_CRASH_TRACE') == '1':
-            probe = (ROOT / 'abort_probe.js').read_text(encoding='utf-8')
-            probe += '\nconst abortProbe = installAbortProbe(' + json.dumps(str(TRACE)) + ');\n'
         script = session.create_script(
-            f"{probe}{before}{view}\n{imports}\n{tone}\n{initialize}const namView = installNamView({json.dumps(profiles)}, {sidebar_width()}, {json.dumps(ir_parameters(exe.parent / 'res'))}, {json.dumps(options)});"
+            f"{before}{view}\n{imports}\n{tone}\n{initialize}const namView = installNamView({json.dumps(profiles)}, {sidebar_width()}, {json.dumps(ir_parameters(exe.parent / 'res'))}, {json.dumps(options)});"
             # Every NAM engine the firmware may have (A2 Lite, Pedal, Lite 16): a version put on its block is bound to it.
             f"\nconst targetBinding = {f'installTargetBinding({json.dumps(binding_options)})' if navigation else 'null'};"
             f"\nconst toneView = installToneView({json.dumps(nam_modes.tiles(firmware))}, {json.dumps(options)}, targetBinding);{after}\nsend({{ type: 'ready' }});"
@@ -446,6 +433,35 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
             from dsp_meter import DspMeter
             # The HX Unbound menu button (beside the TONE3000 button): Level presets (in builds that have
             # them), the Floor look and the NAM library.
+            def tone_key_dialog():
+                # Key is deliberately masked; it is never included in trace/log output.
+                import tkinter as tk
+                from tkinter import simpledialog, messagebox
+                from tone_preview import KEY_FILE, publishable_key
+                if os.environ.get('T3K_PUBLISHABLE_KEY', '').strip():
+                    message('T3K_PUBLISHABLE_KEY is set and takes precedence. Remove it to use a saved key.', 0x40)
+                    return
+                root = tk.Tk(); root.withdraw()
+                try:
+                    current = publishable_key(environ={}, key_file=KEY_FILE)
+                    value = simpledialog.askstring('TONE3000 Publishable Key',
+                        'Enter a key beginning with t3k_pub_. Leave blank to remove the saved key.',
+                        initialvalue=current, show='*', parent=root)
+                    if value is None:return
+                    value = value.strip()
+                    if value and not re.fullmatch(r't3k_pub_[A-Za-z0-9_-]{8,256}', value):
+                        messagebox.showerror('Invalid key', 'Use a TONE3000 Publishable Key (t3k_pub_…). Secret keys are not accepted.', parent=root)
+                        return
+                    if value:
+                        KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+                        temporary = KEY_FILE.with_suffix('.tmp')
+                        temporary.write_text(value + '\n', encoding='utf-8')
+                        os.replace(temporary, KEY_FILE)
+                    else:
+                        KEY_FILE.unlink(missing_ok=True)
+                finally:
+                    root.destroy()
+
             def unbound_choice(name):
                 if name == 'level' and preview.level:
                     sidebar_action('level', '')
@@ -453,6 +469,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                     sidebar_action('look', '')
                 elif name == 'library':
                     sidebar_action('expand', '')
+                elif name == 'toneKey':
+                    tone_key_dialog()
                 elif name == 'checkSlots':
                     # Every permanent slot read back, ignoring what this PC remembers (nam_view checkAllSlots, R8).
                     if not detached.is_set():
@@ -749,6 +767,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                     focus_mode(False, 'Focus Mode could not start.')
                 elif focus is not None and pane_request(focus, focus_on[0], name, value):
                     pass
+                elif name == 'toneKey':
+                    tone_key_dialog()
                 elif name == 'look':
                     # Change look in the pane: a block's or a preset's own look (settings.json presetLooks), or a
                     # default (floorLook.assign, the same one the Floor look page edits). Checked by focus_view.
@@ -1037,6 +1057,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                         workbench_mode(False)
                     elif choice == 'focus':
                         focus_mode(True)
+                    elif choice == 'toneKey':
+                        unbound_choice('toneKey')
                     elif choice == 'checkSlots':         # (not a panel: the Workbench stays)
                         unbound_choice(choice)
                     elif choice == 'realNames':          # (a setting: the Workbench stays)
@@ -1154,7 +1176,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                 trace({key: payload.get(key) for key in ('type', 'stage', 'kind', 'cleared', 'kept', 'slot', 'round', 'error')})
                 if workbench is not None and payload.get('stage') == 'done' and isinstance(payload.get('text'), str) and payload['text']:
                     workbench.notice(payload['text'])
-            if payload.get('type') in {'abortProbe', 'toneTrace', 'navigationBanner', 'automaticSlotStatus', 'floorInventoryPresentation',
+            if payload.get('type') in {'toneTrace', 'navigationBanner', 'automaticSlotStatus', 'floorInventoryPresentation',
                                        'focusBounds',
                                        'dspMeterLayout', 'windowKeeper', 'menuRow', 'menuDark', 'presetUsage', 'pickerSide', 'favoritesRemoved',
                                        'libraryConnectionGuard', 'librarySlotEvidenceResult'}:
@@ -1251,7 +1273,8 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                         preview.close_diagnostics()
 
 
-FLOOR_READ_CAP = 6          # seconds a start-up reading of the Floor may take; a slower one is left for next time
+FLOOR_READ_CAP = 6          # seconds per start-up Floor read; one transient retry is allowed
+FLOOR_WORK_CAP = 18         # total seconds for the startup read + look apply; never hold HX Edit startup indefinitely
 # The start-up reading is floor_look.py status --json (hx-unbound-floor #47), run after floor_firmware.detect's own 0x4f
 # question and before HX Edit takes the USB link. Not a second use of that 0x4f answer in the launcher: status asks 0x4f
 # first too (one request, the manifest in its reply), falls back to the eMMC for builds whose reply has no manifest, and is
@@ -1275,9 +1298,11 @@ def apply_floor_look(closing=False):
         from floor_memory import FloorMemory
         from nam_library import Library
         library = Library()
+        deadline = time.monotonic() + FLOOR_WORK_CAP if not closing else None
         if not closing:
-            read_floor(floor_send, library, FLOOR_READ_CAP)
-        event = floor_send.apply_look(library, FloorMemory(library.folder), timeout=60)
+            read_floor(floor_send, library, FLOOR_READ_CAP, retry=True)
+        remaining = max(1, int(deadline - time.monotonic())) if deadline is not None else 60
+        event = floor_send.apply_look(library, FloorMemory(library.folder), timeout=min(60, remaining))
         if event is not None:
             trace({'type': 'floorLook', 'event': event.get('event'), 'ram': event.get('ram'),
                    'message': event.get('message')})
@@ -1287,9 +1312,14 @@ def apply_floor_look(closing=False):
         trace({'type': 'floorLook', 'event': 'failed', 'error': str(error)})
 
 
-def read_floor(floor_send, library, cap):
-    """What the Floor holds, for Art packs (only where the Floor tools can read it; a slow Floor keeps the last one)."""
+def read_floor(floor_send, library, cap, retry=False):
+    """Read the Floor; once retry transient connection/busy/timeout failures after a brief pause."""
     seen = floor_send.read_floor(library.folder, timeout=cap)
+    transient = {'not-connected', 'busy', 'timeout'}
+    if retry and (seen is None or (isinstance(seen, dict) and
+                                   (seen.get('timeout') or seen.get('why') in transient))):
+        time.sleep(.35)
+        seen = floor_send.read_floor(library.folder, timeout=cap)
     trace({'type': 'floorLook', 'event': 'read', 'ok': None if seen is None else seen.get('ok'),
            'why': None if seen is None else seen.get('why')})
 
@@ -1375,9 +1405,8 @@ def main():
     if not CONVERTER.is_file():
         raise FileNotFoundError('Keep the helix-lt-nam checkout next to this editor\'s folder for the built-in converter.')
 
-    with startup_stage('detect-profiles'):
-        profiles, scan_error = startup_profiles(floor_reference=args.floor_reference,
-            scan=scan_profiles, converter_directory=CONVERTER.parent, hx_nam=args.hx_nam)
+    profiles, scan_error = startup_profiles(floor_reference=args.floor_reference,
+        scan=scan_profiles, converter_directory=CONVERTER.parent, hx_nam=args.hx_nam)
 
     firmware = 'plain' if args.hx_nam or args.floor_reference else ask_firmware()
     (ROOT / 'build').mkdir(exist_ok=True)
@@ -1390,22 +1419,18 @@ def main():
             # else the basic NAM firmware (floor_firmware.detect). "floorFirmwareAsk": false skips asking.
             # (kept for run_editor: what the Floor runs, where it came from for trace.log, and the Workbench's notice when
             # it did not answer; it was never set before v0.7.2, so run_editor always fell back to the copy's record)
-            with startup_stage('detect-firmware'):
-                FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent)
+            FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent)
             print(f'Floor firmware: {floor.describe()} ({floor.source})')
             # (after that question, which uses the same link: the Floor read for Art packs and a waiting look change)
             floor_work = floor_start_work()
-        with startup_stage('prepare-copy'):
-            exe = prepare_copy(workspace, scan_error, hx_nam=args.hx_nam, floor=floor)
+        exe = prepare_copy(workspace, scan_error, hx_nam=args.hx_nam, floor=floor)
         if args.navigation:
             from nav_resources import patch_navigation_resources, patch_library_navigation
-            with startup_stage('navigation-resources'):
-                patch_navigation_resources(exe.parent)
-                patch_library_navigation(exe.parent)
+            patch_navigation_resources(exe.parent)
+            patch_library_navigation(exe.parent)
         if args.nam_category:
             from nam_catalog import choose_model_art, load_settings, patch_model_art, patch_nam_category, real_gear_art
-            with startup_stage('nam-category'):
-                patch_nam_category(exe.parent / 'res')
+            patch_nam_category(exe.parent / 'res')
             # "Chain pictures" (Classic's chooser, Reveal B12): HX Edit's own icons unless "3D gear" was chosen
             # (settings.json "chainModelArt": true). HX Edit's block list and grid show the same set: it reads them from
             # its own picture files, so the chosen set goes into this launch's copy (both are kept there,
@@ -1414,14 +1439,13 @@ def main():
             # names" on and a real-gear art folder on this PC (nam_catalog.real_gear_art), its pictures stand in for the
             # renders it has, made at HX Edit's sizes in this copy only.
             if not args.stock_model_art:
-                with startup_stage('model-art'):
-                    patch_model_art(exe.parent / 'res', real_gear_art(load_settings()))
-                    choose_model_art(exe.parent / 'res', load_settings().get('chainModelArt') is True)
+                patch_model_art(exe.parent / 'res', real_gear_art(load_settings()))
+                choose_model_art(exe.parent / 'res', load_settings().get('chainModelArt') is True)
         if args.floor_reference:
-            with startup_stage('floor-work'):
-                floor_work.join()                   # (the read is capped; a look change takes seconds)
+            floor_work.join()                       # (the read is capped; a look change takes seconds)
         run_editor(exe, workspace, device, profiles, firmware, floor_reference=args.floor_reference,
                    tone_window=args.tone_window, navigation=args.navigation)
+    release_launch()
     if args.floor_reference:
         apply_floor_look(closing=True)
 

@@ -2,6 +2,7 @@
 import ctypes as C
 from queue import Queue, Empty
 from threading import Event, Lock, Thread
+import time
 from uuid import UUID
 
 LINE6_INTERFACE_GUID = 'fd7bdaab-7d76-b4c8-b9be-209c747294d0'
@@ -83,28 +84,52 @@ class ConnectionWatch:
         if not self.closed.is_set():
             value={'generation':generation,'ready':ready}
             if self.presence is not None:
-                try:value['present']=ready and self.presence()
+                try:value['present']=self.presence()
                 except OSError:value.update(present=False,ready=False)
             self.deliver(value)
 
     def start(self):
         if self.worker is not None or self.closed.is_set():raise ValueError('Watcher cannot restart')
-        try:
-            if self.api is None:self.api=WindowsNotifications()
-            self.token=self.api.register(self.changed)
-        except (OSError,AttributeError):
-            self.send(0,False)
-            return False
-        self.send(0,True)
+        if self.api is None:
+            try:self.api=WindowsNotifications()
+            except (OSError,AttributeError):self.api=None
+        if self.api is not None:
+            for attempt in range(2):
+                try:
+                    self.token=self.api.register(self.changed)
+                    break
+                except (OSError,AttributeError):
+                    if attempt == 0:time.sleep(.5)
+        # Poll the interface list every 15 seconds if notifications fail; this
+        # also catches missed callbacks when registration succeeds.
+        self.monitor_ready=self.token is not None or self.presence is not None
+        self.last_presence=None
+        if self.presence is not None:
+            try:self.last_presence=self.presence()
+            except (OSError,AttributeError):self.monitor_ready=False
+        self.send(0,self.monitor_ready)
         self.worker=Thread(target=self.run,daemon=True)
         self.worker.start()
-        return True
+        return self.monitor_ready
 
     def run(self):
         while not self.closed.is_set():
-            try:generation=self.queue.get(timeout=.1)
-            except Empty:continue
-            try:self.send(generation,True)
+            try:generation=self.queue.get(timeout=15)
+            except Empty:
+                generation=self.generation
+                if self.presence is not None:
+                    try:
+                        current=self.presence()
+                        if current != self.last_presence:
+                            self.last_presence=current
+                            self.changed(0 if current else 1)
+                            generation=self.generation
+                    except (OSError,AttributeError):
+                        self.monitor_ready=False
+                        try:self.send(generation,False)
+                        except Exception:self.closed.set()
+                        continue
+            try:self.send(generation,self.monitor_ready)
             except Exception:
                 # A broken editor channel cannot be retried into another session.
                 self.closed.set()

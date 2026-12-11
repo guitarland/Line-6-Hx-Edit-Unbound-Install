@@ -39,6 +39,7 @@
   .card small em { font-style: normal; color: var(--ink); }
   .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
   .acts .wide { grid-column: 1 / -1; }
+  .key-tools { border-top: 1px solid var(--line); padding-top: 9px; }
   button.btn { font: inherit; font-size: 12.5px; color: var(--ink); background: #22262e; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: normal; min-width: 0; }
   .tiles button.pedal { opacity: .5; cursor: default; }
   .tiles button.pedal small { color: #f0c94a; }
@@ -67,9 +68,18 @@
 <section id="card"></section>
 <section id="said"></section>
 <section id="list"></section>
+<section class="key-tools"><button id="keySettings" class="btn" type="button">Set TONE3000 key</button></section>
 <script>
   const host = window.chrome?.webview;
   const say = action => host?.postMessage(action);
+  const keySettings = document.querySelector('#keySettings');
+  keySettings.onclick = () => {
+    const value = prompt('Enter TONE3000 Publishable Key (must start with t3k_pub_). Type DELETE to remove the saved key. Cancel leaves it unchanged.');
+    if (value === null) return;
+    if (value === 'DELETE') { say('keyDelete'); return; }
+    if (!/^t3k_pub_\S+$/.test(value.trim())) { alert('Only a Publishable Key beginning with t3k_pub_ is accepted. Secret Keys are not accepted.'); return; }
+    say('keySave:' + value.trim());
+  };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const pic = src => { const img = el('img'); img.alt = ''; if (src) img.src = src; return img; };
   const same = (a, b) => !!a && !!b && a.dsp === b.dsp && a.id === b.id;
@@ -192,8 +202,12 @@
     box.replaceChildren(...parts);
   }
 
-  window.hxToneSide = t => { if (!t || typeof t !== 'object') return; drawPlays(t); drawCard(t); drawSaid(t); drawList(t); };
+  window.hxToneSide = t => { if (!t || typeof t !== 'object') return;
+    keySettings.textContent = t.key_saved || t.key_environment ? 'Manage TONE3000 key · set' : 'Set TONE3000 key';
+    keySettings.title = t.key_environment ? 'T3K_PUBLISHABLE_KEY is set and takes precedence' : 'Manage the saved TONE3000 Publishable Key';
+    drawPlays(t); drawCard(t); drawSaid(t); drawList(t); };
   host?.addEventListener?.('message', ({data}) => window.hxToneSide(data));
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
