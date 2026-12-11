@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <img src="images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
   <em>Built-in functional Tuner in the top bar (listening on Line 6 Helix USB audio input)</em>
+  <img src="images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
 </p>
 
 <p align="center">
