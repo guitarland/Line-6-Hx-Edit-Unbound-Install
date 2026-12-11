@@ -26,6 +26,11 @@
   <em>Built-in functional Tuner in the top bar (listening on Line 6 Helix USB audio input)</em>
 </p>
 
+<p align="center">
+  <img src="images/tone 3000 menu Key.jpg" alt="Built-in Functional Tuner" width="376"><br>
+  <em>Added the API public key function for Tone3000 to the main menu</em>
+</p>
+  
 ---
 
 ## Repository Structure
