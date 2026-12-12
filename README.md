@@ -85,8 +85,8 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    .\start.ps1
    ```
 3. Manuals:
-   * English: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf) or: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.doc`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.doc)
-   * French (FR): [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf) or: [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.doc`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.doc)
+   * English: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf) or: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.docx`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.docx)
+   * French (FR): [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf) or: [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.docx`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.docx)
 
 ### 3. macOS (`macos/`) &mdash; Experimental / Partial Compatibility
 1. Install official **Line 6 HX Edit 3.82** (`/Applications/Line6/HX Edit.app`) and **Python 3.10+**.
