@@ -35,6 +35,7 @@ import clk_stop  # noqa: E402
 import unbound_info  # noqa: E402
 import ir_filter  # noqa: E402
 import nam_pedal  # noqa: E402
+import nam_cost  # noqa: E402
 
 E_MAIN, E_COPY, E_DB = 0, 1, 4
 TAB1_BASE_PTRS = (0x28134D70, 0x28134DBC, 0x28134DD4, 0x28134EC8, 0x28134F80)
@@ -55,13 +56,13 @@ TABLES_HOME, E2_COPY, E2_COPY_MD5 = 0x28001000, (0x28000000, 0x2807BDC0), "3d5ce
 # real, and saw an overloaded DSP hang the UI/USB while audio plays on (the freezes seen on the test unit).
 # 3800 refuses 2 NAMs on one path (7,600 + the ~1,500 an empty preset counts > 9,000), as the unit
 # needs, and admits ~3,700 units of effects beside one. Floor calibration still to measure.
-DSP_COST = int(os.environ.get("NAM_DSP_COST", "3600"))   # 11-07: measured ~35% a call on the unit (meter 52.8K of ~150K cycles)
+DSP_COST = int(os.environ.get("NAM_DSP_COST", nam_cost.DEFAULTS["NAM_DSP_COST"]))   # 11-07: measured ~35% a call on the unit (meter 52.8K of ~150K cycles)
 NAME, DISPLAY, SHORT, FOLDER = 'HD2_AmpNAMLite', 'NAM A2 Lite', 'NAM A2 Lite', (12, 'NAM')
 # NAM_PEDAL=1 (nam_pedal.py): a second model, 'NAM Pedal', beside the NAM block (stage_model adds both). Its
 # cost measured on the unit (2026-11-18, meter build, cycles a call): 9,888 median / 12,448 worst against a NAM block's 47,272 /
 # 56,656 at cost 3250, so 680-710 by ratio; 750 leaves a margin.
 PEDAL = nam_pedal.PEDAL
-PEDAL_NAME, PEDAL_DISPLAY, PEDAL_COST, PEDAL_PID = 'HD2_AmpNAMPedal', 'NAM Pedal', int(os.environ.get("NAM_PEDAL_COST", "750")), 768
+PEDAL_NAME, PEDAL_DISPLAY, PEDAL_COST, PEDAL_PID = 'HD2_AmpNAMPedal', 'NAM Pedal', int(os.environ.get("NAM_PEDAL_COST", nam_cost.DEFAULTS["NAM_PEDAL_COST"])), 768
 # NAM_LAYERS=1 (nam_floor5.LAYER_PATCHES, stage_model adds them): the NAM Lite n blocks, with helix-lt-nam's symbols and
 # preset ids (lt_port.py --layers; the editor's catalog, nam_catalog.NAM_LAYER_MODELS, already has them).
 # The NAM Lite n blocks' costs are measured on the unit (2026-11-29, meter v4 image 88762000, nam_floor5m with
@@ -71,9 +72,10 @@ PEDAL_NAME, PEDAL_DISPLAY, PEDAL_COST, PEDAL_PID = 'HD2_AmpNAMPedal', 'NAM Pedal
 # (0.787). Each cost is 3250 x its ratio, rounded up to 25: 2786 -> 2800, 2559 -> 2575. (The simulator said 0.83 / 0.77:
 # the per-call work outside the layers, waits included, does not shrink with them.) NAM_LITE16_COST / NAM_LITE14_COST
 # override them. (A full capture costs 0.6% more with the layer checks: within NAM A2 Lite's margin.)
+# Every default cost here comes from nam_cost.DEFAULTS, the same numbers the build guard checks.
 LAYERS = os.environ.get("NAM_LAYERS") == "1"
-LITE_MODELS = (('HD2_AmpNAMLite16', 'NAM Lite 16', 516, int(os.environ.get("NAM_LITE16_COST", "2800"))),
-               ('HD2_AmpNAMLite14', 'NAM Lite 14', 572, int(os.environ.get("NAM_LITE14_COST", "2575"))))
+LITE_MODELS = (('HD2_AmpNAMLite16', 'NAM Lite 16', 516, int(os.environ.get("NAM_LITE16_COST", nam_cost.DEFAULTS["NAM_LITE16_COST"]))),
+               ('HD2_AmpNAMLite14', 'NAM Lite 14', 572, int(os.environ.get("NAM_LITE14_COST", nam_cost.DEFAULTS["NAM_LITE14_COST"]))))
 # the models beside NAM A2 Lite, in stage_model's order: (internal name, display name, preset id, DSP cost). Their preset
 # ids are fixed (the editor's catalog and saved presets name them) and must be Thumb-2 immediates.
 EXTRAS = ([(PEDAL_NAME, PEDAL_DISPLAY, PEDAL_PID, PEDAL_COST)] if PEDAL else []) + (list(LITE_MODELS) if LAYERS else [])
@@ -573,6 +575,7 @@ def live_addresses(addrs):
 
 
 def main():
+    nam_cost.check()                 # (a cost below what the block measures lets a DSP be overloaded: issue #21)
     src, out = sys.argv[1], sys.argv[2]
     data, _ = pa.load_l6ia_from_any(src)
     db = pa.parse_entry3_full(pa.get_entry_swapped(data, E_DB))

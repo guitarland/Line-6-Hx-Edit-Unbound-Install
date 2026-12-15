@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [string]$Version = '1.0.0',
+  [string]$Version = '1.1.0',
   [string]$OutputZip = ''
 )
 
@@ -88,8 +88,11 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
 
     for doc in ("HX-Edit-Unbound-Manual-macOS-EN.pdf", "HX-Edit-Unbound-Manual-macOS-FR.pdf", "HX-Edit-Unbound-Manual-EN.pdf", "HX-Edit-Unbound-Manual-FR.pdf", "FLOOR-SETUP.md"):
         p = root / "docs" / doc
+        if not p.is_file():
+            p = root / "docs" / "guide" / doc
         if p.is_file():
             add_file(zf, p, Path("docs") / doc)
+    add_tree(zf, root / "docs" / "guide", Path("docs") / "guide")
 
     add_tree(zf, root / "macos", Path("macos"))
     add_tree(zf, root / "src", Path("src"))

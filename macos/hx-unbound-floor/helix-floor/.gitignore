@@ -4,7 +4,6 @@ convert/
 *.hxf
 *.l6ia
 *.bin
-!floor/m4/*.bin
 *.wav
 *.nam
 floor/auto/clk_fix_orig.json

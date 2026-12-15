@@ -32,13 +32,16 @@ HOME = sm.TABLES_HOME
 # the builds: stage_main's environment (beside build_floor2's NAM_MAX_BLOCKS=16) and Entry 0's MD5 with the flag
 # off, as main builds it. Pinned when NAM_TABLES_SDRAM came (#46, before it the same image); re-pinned after #47, whose
 # identify query with the manifest key (m4/unbound_info.bin, 276 -> 308 bytes, in every build by default) changed
-# Entry 0. With NAM_UNBOUND_INFO=0 the flag-off image is byte for byte the one of #46.
+# Entry 0. With NAM_UNBOUND_INFO=0 the flag-off image is byte for byte the one of #46. "web_MN" names the builder's
+# kernel settings (NAM_PAIR=1, NAM_NOSENT=1, NAM_LB_B0=2, as floor-worker.js sets them): the cost guard refuses 3250
+# without NAM_PAIR=1.
 MIXES = {
     "plain": ({}, "1d3afb57e71521d87463af70b1f06449"),
     "mirror_meter_filter_names": ({"NAM_SCREEN_MIRROR": "1", "NAM_DSP_METER": "1", "NAM_IR_FILTER": "1",
                                    "NAM_NAMES": str(NAMES)}, "d5b213909e43ea1b86140d79ff5d6b7c"),
-    "web_MN": ({"NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1", "NAM_DSP_COST": "3250", "NAM_DSP_METER": "1",
-                "NAM_FOCUS_VIEW": "1", "NAM_EMMC_ART": "1", "NAM_NAMES": str(NAMES)}, "9463de0d744c2a7c05765baa248eba4e"),
+    "web_MN": ({"NAM_PAIR": "1", "NAM_NOSENT": "1", "NAM_LB_B0": "2", "NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1",
+                "NAM_DSP_COST": "3250", "NAM_DSP_METER": "1",
+                "NAM_FOCUS_VIEW": "1", "NAM_EMMC_ART": "1", "NAM_NAMES": str(NAMES)}, "72ae5b85892147e9a184b17a909dd764"),
 }
 # the default mixes' table addresses with the flag on: Table 1 (824 rows of 12 B), Table 2 (824 rows of 44 B), the
 # browser lists (11,0) and (11,2) (95 items of 48 B) and the new folder (12,2) (1 item)

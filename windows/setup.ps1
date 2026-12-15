@@ -5,8 +5,7 @@
 .DESCRIPTION
   Checks Windows (64-bit), the official HX Edit 3.82, Python 3.10+ (64-bit) and Git; puts the converter
   (andreidevs/helix-lt-nam, a fixed commit) next to this folder; makes the Python environment (.venv) with the
-  packages the editor needs and safely rebuilds it if its Python installation has moved; offers the sharper gear
-  pictures; asks once for your TONE3000 Publishable Key.
+  packages the editor needs; offers the sharper gear pictures; asks once for your TONE3000 Publishable Key.
   HX Edit itself is never copied or changed here: each launch makes its own copy from your install.
 
 .PARAMETER Art
@@ -50,7 +49,7 @@ function Skip([string]$text) { Write-Host "  --  $text" -ForegroundColor DarkGra
 function Stop-Setup([string]$text) {
   Write-Host ''
   Write-Host $text -ForegroundColor Yellow
-  Write-Host 'Setup stopped here. Fix the issue above, then run .\setup.ps1 again.'
+  Write-Host 'Nothing else was changed. Run .\setup.ps1 again once that is done.'
   exit 1
 }
 function Ask-YesNo([string]$question) {
@@ -95,7 +94,7 @@ if (-not $py) {
 $PythonSpec = $null
 $PythonInfo = $null
 foreach ($candidate in @('3.13', '3.14', '3.12', '3.11', '3.10')) {
-  $info = & $py.Source ("-" + $candidate) -c "import struct, sys; print('%d.%d %d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P') * 8))" 2>$null
+  $info = & py ("-" + $candidate) -c "import struct, sys; print('%d.%d %d' % (sys.version_info[0], sys.version_info[1], struct.calcsize('P') * 8))" 2>$null
   if ($LASTEXITCODE -eq 0 -and $info) {
     $line = ($info | Select-Object -Last 1).Trim()
     $parts = $line.Split(' ')
@@ -111,7 +110,7 @@ if (-not $PythonSpec) {
               'from https://www.python.org/downloads/windows/, keeping "py launcher" ticked, then run setup again.')
 }
 $PythonVersion = ($PythonInfo -split ' ')[0]
-$PythonBase = & $py.Source $PythonSpec -c "import os, sys; print(os.path.normcase(os.path.realpath(sys.base_prefix)))" 2>$null
+$PythonBase = & py $PythonSpec -c "import os, sys; print(os.path.normcase(os.path.realpath(sys.base_prefix)))" 2>$null
 if ($LASTEXITCODE -ne 0 -or -not $PythonBase) {
   Stop-Setup "Python $PythonVersion could not report its installation path. Repair or reinstall Python, then run setup again."
 }
@@ -120,7 +119,7 @@ Done "Python $PythonVersion (64-bit) via py $PythonSpec"
 
 # 4. Git
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-  Stop-Setup 'Git was not found. Install Git from https://git-scm.com/download/win, close/reopen PowerShell, then run setup again.'
+  Stop-Setup 'Git was not found. Install Git from https://git-scm.com/download/win, then run setup again.'
 }
 Done 'Git found'
 
@@ -237,7 +236,7 @@ if ($rebuildVenv) {
     Remove-Item -LiteralPath $Venv -Recurse -Force -ErrorAction Stop
   }
   Say "  ..  Making the Python environment (.venv) with Python $PythonVersion"
-  & $py.Source $PythonSpec -m venv $Venv
+  & py $PythonSpec -m venv $Venv
   if ($LASTEXITCODE -ne 0 -or -not (Test-ProjectVenv $VenvPython)) {
     Stop-Setup "Python could not make a working .venv with Python $PythonVersion. Check that installation, then run setup again."
   }

@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from upstream import TOOLS  # noqa: E402
 import build_floor as bf  # noqa: E402
+import nam_cost  # noqa: E402
 
 ROOT = bf.ROOT
 
@@ -27,6 +28,7 @@ def main():
     if not argv:
         sys.exit(__doc__)
     stock = os.path.abspath(argv[0])
+    nam_cost.check()                         # before the long stages: a cost below what the block measures (issue #21)
     if os.environ.get("NAM_PEDAL") == "1" and not (os.environ.get("NAM_PAIR") == "1" and os.environ.get("NAM_NOSENT") == "1"):
         sys.exit("NAM_PEDAL=1 needs the PAIR kernel layout: set NAM_PAIR=1 and NAM_NOSENT=1 too (without them the pedal's code does not fit)")
     if os.environ.get("NAM_LAYERS") == "1" and os.environ.get("NAM_PEDAL") != "1":

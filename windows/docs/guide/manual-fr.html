@@ -10,7 +10,7 @@
 <section class="cover">
   <h1>HX Edit Unbound</h1>
   <p class="sub">Manuel complet d'installation et d'utilisation</p>
-  <p>Installeur Windows 1.0.0 &middot; décembre 2026 &middot; édition française</p>
+  <p>Installeur Windows 1.1.0 &middot; décembre 2026 &middot; édition française</p>
   <img src="../screenshots/picker-showcase.png" alt="Le Workbench avec le sélecteur de blocs ouvert sur les captures NAM">
   <p class="note">Version de test pour Windows. Elle a fonctionné sur un seul Helix Floor avec le firmware HX Unbound Floor. Non testé : firmware Floor d'origine, firmware NAM Pedal, Windows 10, autres Helix.</p>
 </section>
@@ -163,7 +163,14 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 
 <h2>9. Clé TONE3000</h2>
 <p>Parcourir TONE3000 demande votre propre <b>clé publique</b> (TONE3000, Settings, API Keys). Elle commence par <code>t3k_pub_</code>. <b>Ne collez jamais une clé secrète.</b></p>
-<p>La clé est enregistrée dans <code>%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key</code>. La variable d'environnement <code>T3K_PUBLISHABLE_KEY</code>, si elle existe, a priorité sur le fichier. Pour changer de clé, remplacez le contenu du fichier ou définissez la variable.</p>
+<p>La clé est enregistrée dans <code>%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key</code>. La variable d'environnement <code>T3K_PUBLISHABLE_KEY</code>, si elle existe, a priorité sur le fichier. Pour la modifier ou la supprimer à tout moment :</p>
+<ul>
+<li>depuis le menu en haut à gauche du Workbench : cliquez sur <b>TONE3000 key</b> ;</li>
+<li>depuis le panneau TONE3000 (barre du bas ou panneau latéral) : cliquez sur <b>TONE3000 key</b> ;</li>
+<li>ou depuis PowerShell dans le dossier d'installation : <code>.\start.ps1 -ToneKey</code>.</li>
+</ul>
+<figure><img src="../screenshots/tone 3000 menu Key.jpg" alt="Entrée TONE3000 key dans le menu du Workbench"><figcaption>L'entrée <b>TONE3000 key</b> dans le menu du Workbench (en haut à gauche).</figcaption></figure>
+<figure><img src="../screenshots/tone 3000 Key.jpg" alt="Boîte de dialogue de saisie de la clé TONE3000"><figcaption>Saisie masquée de la clé publique TONE3000 dans l'éditeur.</figcaption></figure>
 
 <h2>10. Moteur de conversion NAM facultatif</h2>
 <p>Le moteur de conversion crée des <b>versions allégées</b> d'une capture (Pedal, Light, Lighter ; section 16) et permet de les écouter. Il installe des paquets Python (PyTorch pour CPU, SciPy et l'entraîneur NAM) dans <code>%LOCALAPPDATA%\HX Edit NAM\Training</code>, ou réutilise un Python compatible trouvé dans <code>%LOCALAPPDATA%\NAMPlugin\Trainer</code> s'il est déjà installé. Il demande une connexion Internet une fois et environ 300 Mo à télécharger (1,4 Go sur le disque).</p>
@@ -183,7 +190,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 </figure>
 <table>
 <tr><th>Zone</th><th>Rôle</th></tr>
-<tr><td>Menu des dispositions (en haut à gauche, le logo Unbound)</td><td>Les quatre dispositions, Real gear names, Check Floor slots (section 12).</td></tr>
+<tr><td>Menu des dispositions (en haut à gauche, le logo Unbound)</td><td>Les quatre dispositions, Real gear names, TONE3000 key, Check Floor slots (section 12).</td></tr>
 <tr><td>Nom du preset et flèches</td><td>Preset précédent et suivant, une liste pour en choisir un, renommer (<kbd>F2</kbd> ou double-clic sur le nom) et le bouton d'enregistrement.</td></tr>
 <tr><td>Snapshots</td><td>Snapshots 1 à 4, et 5 à 8 derrière <i>5-8</i>.</td></tr>
 <tr><td>Annuler et Rétablir</td><td>Suivent l'historique de HX Edit, une étape par choix.</td></tr>
@@ -212,6 +219,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 <ul>
 <li><b>Show HX Edit's menu bar</b> (quand disponible) : File, Edit, Snapshots, Window, Help, Devices.</li>
 <li><b>Real gear names</b> : affiche les amplis et effets sous le nom du matériel qu'ils modélisent (« A30 Fawn Brt » devient « Vox AC30 Fawn B »), les mêmes noms que le firmware HX Unbound Floor peut afficher sur l'appareil. Désactivé par défaut ; il s'applique au prochain démarrage de l'éditeur et ne change que les noms affichés par l'éditeur, jamais vos presets. Votre propre <code>custom-names.csv</code> (colonnes <code>internal</code>, <code>real_name</code>) reste prioritaire pour les modèles qu'il liste.</li>
+<li><b>TONE3000 key</b> : ouvre la boîte de dialogue pour enregistrer, modifier ou supprimer votre clé publique TONE3000 locale (<code>t3k_pub_...</code>).</li>
 <li><b>Check Floor slots</b> : relit chaque emplacement depuis le Floor, sans tenir compte de ce que ce PC mémorise (environ une demi-seconde de HX Edit par emplacement utilisé, donc uniquement à la demande).</li>
 </ul>
 
@@ -359,6 +367,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 
 <h2>22. Accordeur</h2>
 <p>Le bouton <b>Tuner</b>, dans la barre du haut à côté du tempo, ouvre un accordeur qui écoute une entrée audio du PC.</p>
+<figure><img src="../screenshots/tuner-preview.png" alt="Accordeur du Workbench à l'écoute de l'entrée USB Line 6 Helix" style="max-width:420px;"><figcaption>L'accordeur intégré à l'écoute de l'entrée USB du Helix Floor.</figcaption></figure>
 <ul>
 <li>Quand Windows liste l'entrée USB du Helix (« Digital Audio Interface (Line 6 Helix) »), elle est choisie automatiquement ; la liste déroulante permet d'en choisir une autre.</li>
 <li>Le Floor expose plusieurs canaux USB : le plus fort est accordé et affiché sous la forme <i>ch N/M</i>.</li>
@@ -399,6 +408,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 <tr><td><code>.\start.ps1 -Safe</code></td><td>Le profil Floor prudent, sans les crochets de navigation expérimentaux.</td></tr>
 <tr><td><code>.\start.ps1 -DryRun</code></td><td>Montre seulement la commande qui démarrerait ; rien ne démarre.</td></tr>
 <tr><td><code>.\start.ps1 -Demo</code></td><td>Ouvre la démo hors ligne du Workbench : pas d'audio, pas de connexion, pas d'enregistrement sur le Floor.</td></tr>
+<tr><td><code>.\start.ps1 -ToneKey</code></td><td>Gère la clé publique TONE3000 enregistrée localement (saisie masquée ou suppression) sans lancer HX Edit.</td></tr>
 </table>
 <p>Il refuse de démarrer si HX Edit est ouvert (« HX Edit is open. Close it, then run .\start.ps1 again. »). Si Windows dit que les scripts sont désactivés : <code>powershell -ExecutionPolicy Bypass -File .\start.ps1</code>.</p>
 
@@ -460,6 +470,7 @@ Firmware Floor d'origine ; firmware NAM Pedal (couvert par des tests automatique
 <h2>29. Historique des versions</h2>
 <table>
 <tr><th>Version</th><th>Points marquants</th></tr>
+<tr><td>1.1.0 (déc. 2026)</td><td>Gestion interactive de la clé publique TONE3000 (menu du Workbench, panneau TONE3000 et <code>.\start.ps1 -ToneKey</code>) ; reconnexion PnP/démarrage USB fiabilisée ; empaquetage autonome corrigé du runtime Python Inno Setup.</td></tr>
 <tr><td>Installeur 1.0.0 (déc. 2026)</td><td>Installeur Inno Setup avec textes français et anglais ; Tuner ; modèles cachés et entrées en double n'étant plus proposés ; vérification d'installation du moteur NAM corrigée.</td></tr>
 <tr><td>0.8.0 (6 déc.)</td><td>Art packs, Update your Floor, Show gear as, aspects en quelques secondes, images de captures sur le Floor.</td></tr>
 <tr><td>0.7.9 (1er déc.)</td><td>Put on block pour les versions Pedal ; un chargement refusé ne change plus le bloc.</td></tr>

@@ -23,13 +23,13 @@ This folder is **100% standalone** and provides everything needed to install, ru
 On macOS (or via the root `.github/workflows/build-macos.yml` workflow on `macos-14`), run:
 
 ```bash
-bash macos/build-macos-dmg.sh 1.0.0
+bash macos/build-macos-dmg.sh 1.1.0
 ```
 
-This creates `HX-Edit-Unbound-Setup-1.0.0-macOS.pkg` and `HX-Edit-Unbound-Setup-1.0.0-macOS.dmg` in `dist/`.
+This creates `HX-Edit-Unbound-Setup-1.1.0-macOS.pkg` and `HX-Edit-Unbound-Setup-1.1.0-macOS.dmg` in `dist/`.
 
 ## Compatibility on macOS
 
 * **Offline Workbench (`--demo`, Intel &amp; Apple Silicon):** Works across all Macs with official **Line 6 HX Edit 3.82** installed in `/Applications/Line6/HX Edit.app`.
-* **Patched USB `HX Edit NAM` mode (`src/start-hx-edit-nam-macos.py` &amp; `src/build-macos.py`):** **Apple Silicon (`arm64`) only**; injects Frida Gadget + WebKit TONE3000 into a local copy of `HX Edit.app`.
+* **Patched USB `HX Edit NAM` mode (`src/start-hx-edit-nam-macos.py` &amp; `src/build-macos.py`):** **Apple Silicon (`arm64`) only**; injects Frida Gadget + WebKit TONE3000 into a local copy of `HX Edit.app`, including the **TONE3000 key** manager button (`tone_card.html` / `tone_side.html`) and `bash macos/start-macos.sh --tone-key` storing the publishable key in `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`.
 * **Windows-only overlays:** C# WinForms / WebView2 (`NamLibrary.exe`, `FocusView.exe`, `start-hx-edit-nam.pyw`) only run on Windows.

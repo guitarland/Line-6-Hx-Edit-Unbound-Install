@@ -1,5 +1,5 @@
 #define MyAppName "HX Edit Unbound"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "HX Edit Unbound"
 #define MyAppExeName "HX-Edit-Unbound.exe"
 #ifndef PythonBase
@@ -55,14 +55,16 @@ Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install-nam-training.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "src\*"; DestDir: "{app}\src"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Copy the base interpreter and libraries, never the developer .venv (whose pyvenv.cfg/python launcher
+; embeds the build machine Python path). This runtime runs from {app}\runtime after relocation.
 Source: "{#PythonBase}\python*.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#PythonBase}\*.dll"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#PythonBase}\LICENSE.txt"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#PythonBase}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonBase}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages\*,__pycache__\*,test\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonSitePackages}\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__\*,*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: "helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: "helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

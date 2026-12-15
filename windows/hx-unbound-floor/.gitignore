@@ -10,7 +10,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 !tools/ramboot/*.bin
-!helix-floor/floor/m4/*.bin
 
 # local custom names (not shared)
 helix-floor/names/names.csv

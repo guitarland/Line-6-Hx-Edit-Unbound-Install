@@ -34,6 +34,7 @@ static BOOL IsToneURL(NSURL *url) {
 @property NSNumber *session;
 @property BOOL hasTone;
 @property BOOL retry;
+@property BOOL cardDialog;
 @property (assign) ToneMessage message;
 @end
 
@@ -82,6 +83,11 @@ static BOOL IsToneURL(NSURL *url) {
     if (self.view.hidden) return;
     CGFloat bottom = self.host.isFlipped ? y : NSHeight(self.host.bounds) - y - h;
     self.view.frame = NSMakeRect(x, bottom, w, h);
+    if (self.cardDialog) {
+        self.card.frame = NSMakeRect(0, 0, w, h);
+        self.catalog.frame = NSZeroRect;
+        return;
+    }
     CGFloat cardHeight = MIN(h, self.hasTone ? MIN(150, MAX(130, h - 100)) : 48);
     self.card.frame = NSMakeRect(0, 0, w, cardHeight);
     self.catalog.frame = NSMakeRect(0, cardHeight, w, h - cardHeight);
@@ -132,7 +138,10 @@ static BOOL IsToneURL(NSURL *url) {
     if (event.webView != self.card || !event.frameInfo.mainFrame ||
         ![event.body isKindOfClass:NSString.class]) return;
     NSString *action = event.body;
-    if ([action isEqual:@"back"] && self.catalogPage) {
+    if ([action isEqual:@"dialog:open"] || [action isEqual:@"dialog:closed"]) {
+        self.cardDialog = [action isEqual:@"dialog:open"];
+        [self layout];
+    } else if ([action isEqual:@"back"] && self.catalogPage) {
         NSURL *page = self.catalogPage;
         self.catalogPage = nil;
         [self.catalog loadRequest:[NSURLRequest requestWithURL:page]];

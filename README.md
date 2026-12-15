@@ -84,6 +84,7 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    .\setup.ps1
    .\start.ps1
    ```
+   *(Run `.\start.ps1 -ToneKey` anytime to manage your saved TONE3000 Publishable Key, or use **TONE3000 key** in the app menu.)*
 3. Manuals:
   * English: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf)
   * French (FR): [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
@@ -95,7 +96,8 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    cd macos
    bash macos/setup-macos.sh
    ```
-3. See [`macos/README-MACOS.md`](macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench and its browser Tuner work on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
+   *(Run `bash macos/start-macos.sh --tone-key` to manage your saved TONE3000 Publishable Key from Terminal.)*
+3. See [`macos/README-MACOS.md`](macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench and its browser Tuner work on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode with `TONE3000 key` UI targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
    * English: [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
    * French (FR): [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
 

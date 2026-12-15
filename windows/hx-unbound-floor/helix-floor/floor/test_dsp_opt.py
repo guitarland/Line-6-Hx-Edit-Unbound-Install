@@ -6,8 +6,9 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 port = json.load(open(os.path.join(HERE, "dsp_opt_floor.json"), encoding="utf-8"))
 names = [g["name"] for g in port["groups"]]
-assert len(names) == len(set(names)) == 26, len(names)
-assert not set(names) & {"ring_read", "smallk_2719", "smallk_271a"}, "a group known to be broken on the Floor is listed"
+assert len(names) == len(set(names)) == 24, len(names)
+assert not set(names) & {"ring_read", "smallk_2719", "smallk_271a", "nonlin_taps_a", "nonlin_taps_b"}, \
+    "a group known to be broken on the Floor is listed"
 assert not [g["name"] for g in port["groups"] if g["engine"] == "pitch"], "the poly pitch groups can freeze the Floor"
 for pair in port["together"]:
     assert all(n in names for n in pair), pair

@@ -1,4 +1,6 @@
 # Python / environments / builds
+/helix-lt-nam/
+/hx-unbound-floor/
 .venv/
 **/__pycache__/
 *.py[cod]

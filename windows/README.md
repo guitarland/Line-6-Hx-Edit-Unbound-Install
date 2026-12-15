@@ -1,6 +1,6 @@
 # HX Edit Unbound
 
-**Part of [HX Unbound](https://github.com/Suddl3/hx-unbound).** HX Edit Unbound is Line 6's own HX Edit for the Helix Floor with a modern editor built over it: the **Workbench**. It adds a NAM capture library with gear pictures, TONE3000 browsing and previews, Focus Mode, Level presets and a DSP meter. It is made for [HX Unbound Floor firmware](https://github.com/Suddl3/hx-unbound-floor).
+**Part of [HX Unbound](https://github.com/Suddl3/hx-unbound).** HX Edit Unbound is Line 6's own HX Edit for the Helix Floor with a modern editor built over it: the **Workbench**. It adds a NAM capture library with gear pictures, TONE3000 browsing and previews (with built-in `TONE3000 key` management), Focus Mode, Level presets, a DSP meter and a built-in Tuner. It is made for [HX Unbound Floor firmware](https://github.com/Suddl3/hx-unbound-floor).
 
 ![HX Edit Unbound: the Workbench with the block picker open on NAM captures](docs/screenshots/picker-showcase.png)
 <p align="center"><em>The Workbench on a full preset, picking a NAM capture for a new block.</em></p>
@@ -18,7 +18,7 @@ cd hx-edit-unbound
 .\start.ps1
 ```
 
-`setup.ps1` runs once (about a minute): it checks what you have, fetches the converter, makes the Python environment, offers the sharper gear pictures (about 210 MB) and asks for your TONE3000 key. Run it again any time; it skips what is done. From then on, `.\start.ps1` starts the full HX Edit Unbound profile with its model artwork, Navigation, NAM categories, Focus Mode, TONE3000 and Workbench. Use `.\start.ps1 -Safe` for the conservative profile without experimental navigation hooks. Close any other HX Edit first.
+`setup.ps1` runs once (about a minute): it checks what you have, fetches the converter, makes the Python environment, offers the sharper gear pictures (about 210 MB) and asks for your TONE3000 key. Run it again any time; it skips what is done. From then on, `.\start.ps1` starts the full HX Edit Unbound profile with its model artwork, Navigation, NAM categories, Focus Mode, TONE3000 and Workbench. Use `.\start.ps1 -Safe` for the conservative profile without experimental navigation hooks, or `.\start.ps1 -ToneKey` to manage your saved TONE3000 Publishable Key. Close any other HX Edit first.
 
 If Windows says scripts are disabled, run them this way instead: `powershell -ExecutionPolicy Bypass -File .\setup.ps1` (and the same for `start.ps1`).
 
@@ -97,7 +97,7 @@ Levels leaves alone any preset it cannot measure silently or change safely: one 
 
 ### And more
 
-The **DSP meter** shows how full each DSP is, as the Floor reports it, and a NAM block is only added where there is room. HX Edit's window is titled **HX Edit Unbound** with its own icon, so it is easy to tell apart from a stock HX Edit. In Classic, some of HX Edit's own controls work a little differently: see [how Classic differs from stock HX Edit](docs/FLOOR-WORKFLOW.md#how-classic-differs-from-stock-hx-edit). The full list is in [what's new](docs/CHANGES.md).
+The **DSP meter** shows how full each DSP is, as the Floor reports it, and a NAM block is only added where there is room. The **Tuner** button in the top bar listens to your Helix USB audio input, and **TONE3000 key** in the layout menu or TONE3000 pane lets you manage your saved publishable key. HX Edit's window is titled **HX Edit Unbound** with its own icon, so it is easy to tell apart from a stock HX Edit. In Classic, some of HX Edit's own controls work a little differently: see [how Classic differs from stock HX Edit](docs/FLOOR-WORKFLOW.md#how-classic-differs-from-stock-hx-edit). The full list is in [what's new](docs/CHANGES.md).
 
 ## Firmware
 

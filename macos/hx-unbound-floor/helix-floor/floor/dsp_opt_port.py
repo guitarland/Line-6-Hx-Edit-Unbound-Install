@@ -42,6 +42,8 @@ class Ldr:
         self.data = bytearray(e2)
         w = struct.unpack("<%dI" % (len(e2) // 4), e2)
         self.where = {}                              # parcel -> byte offset in the stream (the last block that loads it)
+        self.visa = set()                            # parcels a tag-3 block loads last (short VISA code)
+        self.start48 = set()                         # first parcels of the 48-bit instructions tag-5 blocks load last
         i = 384
         while i + 3 <= len(w):
             tag, cnt, addr = w[i:i + 3]
@@ -53,11 +55,16 @@ class Ldr:
             if tag == 3:
                 for j in range(cnt):
                     self.where[addr + j] = base + 4 * (j // 2) + (2 if j % 2 == 0 else 0)
+                    self.visa.add(addr + j)
+                    self.start48.discard(addr + j)
             elif tag == 5:
                 for j in range(cnt):
                     p = pm_parcel(addr + j)
                     for k in range(3):
                         self.where[p + k] = base + 6 * j + 2 * k
+                        self.visa.discard(p + k)
+                        self.start48.discard(p + k)
+                    self.start48.add(p)
             i += 3 + nwords(tag, cnt)
 
     def get(self, parcel):
@@ -117,6 +124,80 @@ def find_all(runs, pattern):
                 hits.append(start + i // 2)
             i = blob.find(pattern, i + 1)
     return hits
+
+
+def visa_jump(p0, p1, p2):
+    """The target parcel of an absolute direct jump / call (type 8) in VISA order (06xx, 0?HH, LLLL), or None."""
+    return (p1 & 0xFF) << 16 | p2 if p0 >> 8 == 0x06 and p1 & 0xFB00 == 0 else None
+
+
+def word_jump(p0, p1, p2):
+    """The same in a 48-bit instruction (parcels LE: LLLL, 0?HH, 06xx): its PM word address, or None."""
+    return (p1 & 0xFF) << 16 | p0 if p2 >> 8 == 0x06 and p1 & 0xFB00 == 0 else None
+
+
+def jump_faults(port, e2=None):
+    """Absolute jumps / calls in the rewritten code that cannot be right on the Floor, as (group, parcel, [3 parcels], target, why).
+
+    gen() translates an absolute target only in the 48-bit form (LE, high parcel 8 / 9); a VISA jump (06xx 0?HH LLLL, a parcel
+    address) is copied with the Stomp's value. In a routine the Floor holds at a region offset, that target is the Stomp's copy of
+    the routine: other code on the Floor (nonlin_taps_a / _b, 2026-12-08: loading Non-Linear reverb froze the unit).
+
+    Without e2: only jumps whose three parcels the rewrite sets are read, and one that lands in a group's Stomp copy
+    (first - offset .. end - offset, end included) and in no group's Floor range is a fault. With e2 (the Floor's stock Entry 2): the groups are
+    applied and every jump the rewrite touches is decoded in the patched program (48-bit blocks at instruction starts, VISA blocks
+    at every parcel); its target must lie in the group's own Floor range or its partner's ("together"). A jump out of the routine
+    is a fault too: the port has no way to know where the Floor keeps the code it calls."""
+    groups = port["groups"]
+    floor_rng = [(g["first"], g["end"]) for g in groups]
+    stomp_rng = [(g["first"] - g["offset"], g["end"] - g["offset"]) for g in groups if g["offset"]]
+
+    def in_any(t, rngs):
+        return any(a <= t <= b for a, b in rngs)    # end included: a jump past the last instruction (the exit) is common
+    out = []
+    if e2 is None:
+        for g in groups:
+            s = dict(g["set"])
+            for p in sorted(s):
+                if p + 1 not in s or p + 2 not in s:
+                    continue
+                v = [s[p], s[p + 1], s[p + 2]]
+                w = word_jump(*v)
+                for t in (visa_jump(*v), pm_parcel(w) if w is not None and w >= 0x80000 else None):
+                    if t is not None and in_any(t, stomp_rng) and not in_any(t, floor_rng):
+                        out.append((g["name"], p, v, t, "into the Stomp's copy of a routine"))
+        return out
+    new = Ldr(apply(e2, port)[0])
+    partners = {}
+    for names in port.get("together", []):
+        for n in names:
+            partners.setdefault(n, set()).update(names)
+    by_name = {g["name"]: g for g in groups}
+    for g in groups:
+        own = [(by_name[n]["first"], by_name[n]["end"]) for n in partners.get(g["name"], {g["name"]})]
+        changed = {p for p, _ in g["set"]}
+        for p in range(g["first"] - 2, g["end"]):
+            if not changed & {p, p + 1, p + 2}:
+                continue
+            v = [new.get(p + k) for k in range(3)]
+            if None in v:
+                continue
+            if p in new.start48:
+                w = word_jump(*v)
+                t = None if w is None else pm_parcel(w) if w >= 0x80000 else w
+                loaded = w is not None
+            elif {p, p + 1, p + 2} <= new.visa:
+                t = visa_jump(*v)
+                loaded = t is not None and t in new.where   # unaligned VISA reads: only a target that is program counts
+            else:
+                continue
+            if t is None or in_any(t, own):
+                continue
+            if in_any(t, stomp_rng) and not in_any(t, floor_rng):
+                out.append((g["name"], p, v, t, "into the Stomp's copy of a routine"))
+            elif loaded:
+                out.append((g["name"], p, v, t, "out of the group's own Floor range"))
+    return out
 
 
 def gen(stomp_e2, floor_e2, patch, only=None, max_diff=0.25):
@@ -224,6 +305,11 @@ def gen(stomp_e2, floor_e2, patch, only=None, max_diff=0.25):
         out.append({"name": g["name"], "engine": g.get("engine"), "about": g.get("about"), "first": lo + off, "end": hi + off,
                     "offset": off, "stock_sha256": sha(fl), "relocated": sum(1 for a, b in zip(seq, fl) if a != b),
                     "translated": tr, "set": sets})
+    names_out = {x["name"] for x in out}
+    whole = [n for n in patch.get("together", []) if all(x in names_out for x in n)]
+    bad = {f[0] for f in jump_faults({"groups": out, "together": whole}, floor_e2)}
+    left += [(n, "an absolute jump the port does not translate (see jump_faults)") for n in sorted(bad)]
+    out = [x for x in out if x["name"] not in bad]
     for names in patch.get("together", []):
         have = [n in {x["name"] for x in out} for n in names]
         if any(have) and not all(have):

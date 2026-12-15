@@ -9,7 +9,7 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
-VERSION="${1:-1.0.0}"
+VERSION="${1:-1.1.0}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 if [ -d "$SCRIPT_DIR/../src" ]; then
   REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
@@ -46,7 +46,11 @@ chmod +x "$PKG_PAYLOAD/macos/"*.sh "$PKG_PAYLOAD/macos/"*.command 2>/dev/null ||
 
 mkdir -p "$PKG_PAYLOAD/docs"
 for doc in HX-Edit-Unbound-Manual-macOS-EN.pdf HX-Edit-Unbound-Manual-macOS-FR.pdf HX-Edit-Unbound-Manual-EN.pdf HX-Edit-Unbound-Manual-FR.pdf FLOOR-SETUP.md; do
-  [ -f "$REPO_ROOT/docs/$doc" ] && cp -f "$REPO_ROOT/docs/$doc" "$PKG_PAYLOAD/docs/$doc"
+  if [ -f "$REPO_ROOT/docs/$doc" ]; then
+    cp -f "$REPO_ROOT/docs/$doc" "$PKG_PAYLOAD/docs/$doc"
+  elif [ -f "$REPO_ROOT/docs/guide/$doc" ]; then
+    cp -f "$REPO_ROOT/docs/guide/$doc" "$PKG_PAYLOAD/docs/$doc"
+  fi
 done
 
 PARENT_DIR="$(dirname "$REPO_ROOT")"

@@ -123,10 +123,14 @@ def run_editor(editor, workspace, profiles, scan_failed):
             f"{source}\n{tone}\ninstallToneMac(installNamMac({json.dumps(profiles)}, {json.dumps(scan_failed)}));\n"
             "send({type: 'ready'});"
         )
-        key = os.environ.get('T3K_PUBLISHABLE_KEY', '').strip()
-        if not key:
+        from tone_preview import KEY_FILE
+        legacy_key_file = APP_SUPPORT / 'tone3000-publishable-key'
+        if not KEY_FILE.is_file() and legacy_key_file.is_file():
             try:
-                key = (APP_SUPPORT / 'tone3000-publishable-key').read_text(encoding='utf-8').strip()
+                legacy_value = legacy_key_file.read_text(encoding='utf-8').strip()
+                if legacy_value.startswith('t3k_pub_') and not any(c.isspace() for c in legacy_value):
+                    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    KEY_FILE.write_text(legacy_value, encoding='utf-8')
             except OSError:
                 pass
 
@@ -134,7 +138,7 @@ def run_editor(editor, workspace, profiles, scan_failed):
             return MacToneBrowser(script, preview.session, window, bounds, disconnected)
 
         preview = TonePreview(script, workspace, CONVERTER, detached, lambda text, _: dialog(text),
-                              browser_factory=make_browser, client_id=key)
+                              browser_factory=make_browser)
 
         def receive(event, _data):
             if event['type'] == 'error':

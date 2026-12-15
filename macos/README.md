@@ -1,5 +1,7 @@
 # HX Edit Unbound
 
+> **macOS users:** see [README-MACOS.md](README-MACOS.md) and [the macOS manuals](docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf) for macOS installation, Apple Silicon vs Intel compatibility, and usage. The text below is preserved from the upstream Windows README.
+
 **Part of [HX Unbound](https://github.com/Suddl3/hx-unbound).** HX Edit Unbound is Line 6's own HX Edit for the Helix Floor with a modern editor built over it: the **Workbench**. It adds a NAM capture library with gear pictures, TONE3000 browsing and previews, Focus Mode, Level presets and a DSP meter. It is made for [HX Unbound Floor firmware](https://github.com/Suddl3/hx-unbound-floor).
 
 ![HX Edit Unbound: the Workbench with the block picker open on NAM captures](docs/screenshots/picker-showcase.png)

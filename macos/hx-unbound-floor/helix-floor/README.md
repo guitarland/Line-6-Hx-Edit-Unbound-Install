@@ -30,12 +30,22 @@ are recorded in [the November 12 review](../REVIEW-2026-11-12.md).
   overload a DSP. With the faster PAIR kernel layout (`NAM_PAIR=1`, ~31% per block) a cost of 3,250 is
   tested on the unit: it lets one ~800-unit block (e.g. Chamber) share a DSP with two NAMs. Keep 3,600
   for the default kernel. See FINDINGS "NAM DSP cost 3250" and `floor/auto/headroom/`.
+  The build refuses a cost below what the block measures for the kernel layout being built (`floor/nam_cost.py`:
+  3,520 default, 3,162 PAIR; NAM Pedal 660, NAM Lite 16 / 14 2,711 / 2,490): a cost set too low switches the
+  Floor's overload protection off, and an overloaded DSP leaves the screen and USB dead until a power cycle
+  (issue #21). `NAM_COST_UNSAFE=1` builds it anyway, for an experiment. These floors are lower bounds (the kernel
+  call alone, on one unit), not costs to ship: the tested costs are 3,600 default and 3,250 PAIR. A new measurement
+  on a unit goes into `CYCLES` in `floor/nam_cost.py`; `stage_main.py` takes its default costs from that file.
 - **Optional kernel path** (off by default, verified bit-exact in the simulator and on the unit):
   `NAM_GATHER=1` fetches each far layer's taps with one scatter/gather (tap-list) DMA and writes
   them back with scatter DMA. No measurable speed gain on hardware; kept for reference.
 
 Details, measurements and the full history: [docs/FINDINGS.md](docs/FINDINGS.md) and
 [docs/DESIGN_2NAM.md](docs/DESIGN_2NAM.md).
+
+Where everything lives (memory, patch sites, Global Settings IDs, editor commands, the eMMC store, build flags), to read before adding a feature:
+[docs/FIRMWARE_MAP.md](docs/FIRMWARE_MAP.md), checked by `tests/test_firmware_map.py`; open questions in
+[docs/FIRMWARE_MAP_UNKNOWNS.md](docs/FIRMWARE_MAP_UNKNOWNS.md).
 
 ## Build
 
@@ -114,6 +124,6 @@ experimental model layout. Keep independent NAM-preserving records and check the
 |---|---|
 | `floor/` | The build: stages (`stage_*.py`), kernels (`nam_floor*.py`, current `nam_floor5.py`), tests |
 | `dsp/`, `alloc/`, `scope/`, `scripts/` | Research tools used to map the Floor firmware (read-only analysis) |
-| `docs/` | Findings and design notes |
+| `docs/` | Findings, design notes and the firmware map (`FIRMWARE_MAP.md` + `firmware_map.json`) |
 
 The scripts find upstream's `tools/` one level up (this folder sits at the repository root).

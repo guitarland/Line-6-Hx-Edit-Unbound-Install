@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_VERSION="1.0.0"
+APP_VERSION="1.1.0"
 APP_NAME="HX Edit Unbound"
 FIRMWARE_REPO="https://github.com/andreidevs/helix-lt-nam.git"
 FIRMWARE_COMMIT="c94834768546393420692794fdbb27c9cc31d718"
@@ -243,6 +243,8 @@ if [ "$SOURCE_ROOT" != "$TARGET_REAL" ]; then
   for doc in HX-Edit-Unbound-Manual-macOS-EN.pdf HX-Edit-Unbound-Manual-macOS-FR.pdf HX-Edit-Unbound-Manual-EN.pdf HX-Edit-Unbound-Manual-FR.pdf FLOOR-SETUP.md; do
     if [ -f "$SOURCE_ROOT/docs/$doc" ]; then
       cp -f "$SOURCE_ROOT/docs/$doc" "$TARGET_REAL/docs/$doc"
+    elif [ -f "$SOURCE_ROOT/docs/guide/$doc" ]; then
+      cp -f "$SOURCE_ROOT/docs/guide/$doc" "$TARGET_REAL/docs/$doc"
     fi
   done
 

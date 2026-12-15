@@ -18,7 +18,8 @@ foreach ($name in $files) {
   if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $Payload -Force }
 }
 
-foreach ($name in @('src','helix-lt-nam','hx-unbound-floor','.venv')) {
+# Never ship a developer virtual environment: Windows venv launchers bind to the creator's Python path.
+foreach ($name in @('src','helix-lt-nam','hx-unbound-floor')) {
   $source = if ($name -eq 'helix-lt-nam' -or $name -eq 'hx-unbound-floor') { Join-Path (Split-Path -Parent $Here) $name } else { Join-Path $Here $name }
   if (Test-Path -LiteralPath $source) {
     Copy-Item -LiteralPath $source -Destination $Payload -Recurse -Force

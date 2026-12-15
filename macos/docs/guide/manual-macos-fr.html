@@ -10,7 +10,7 @@
 <section class="cover">
   <h1>HX Edit Unbound</h1>
   <p class="sub">Manuel macOS : installation, utilisation et compatibilité</p>
-  <p>Installeur macOS 1.0.0 &middot; décembre 2026 &middot; édition française</p>
+  <p>Installeur macOS 1.1.0 &middot; décembre 2026 &middot; édition française</p>
   <img src="../screenshots/picker-showcase.png" alt="Le Workbench avec le sélecteur de blocs ouvert">
   <div class="warn" style="text-align:left;margin-top:12px;">
     <b>Version macOS expérimentale (générée sous Windows, non encore testée sur Mac physique).</b><br>
@@ -56,7 +56,7 @@
 <h2 class="part">Partie A. Présentation et compatibilité macOS</h2>
 
 <h2>1. Ce qu'est ce paquet macOS autonome</h2>
-<p>Ce dossier (<code>HX-Edit-Unbound-macOS-Installer</code>) transpose l'installeur Windows de <b>HX Edit Unbound</b> vers macOS dans un paquet autonome et indépendant. Il regroupe le code Python/Web du Workbench, les anciens lanceurs Apple Silicon de <i>HX Edit NAM</i>, les outils de conversion NAM (<code>helix-lt-nam</code>), les outils Floor (<code>hx-unbound-floor</code>), les scripts d'installation macOS et la documentation.</p>
+<p>Ce dossier (<code>macos/</code> dans le dépôt <code>Line-6-Hx-Edit-Unbound-Install</code>, empaqueté en archive <code>HX-Edit-Unbound-Setup-macOS</code>) transpose l'installeur Windows de <b>HX Edit Unbound</b> vers macOS dans un paquet autonome et indépendant. Il regroupe le code Python/Web du Workbench, les lanceurs Apple Silicon de <i>HX Edit NAM</i> (avec gestion intégrée de la clé TONE3000), les outils de conversion NAM (<code>helix-lt-nam</code>), les outils Floor (<code>hx-unbound-floor</code>), les scripts d'installation macOS et la documentation.</p>
 <div class="ok"><b>HX Edit officiel n'est jamais distribué ici ni modifié de façon destructive.</b> Le mode Workbench lit uniquement les fichiers de ressources de votre installation officielle de <b>Line 6 HX Edit 3.82</b> ; le mode Apple Silicon travaille sur une copie temporaire signée ad-hoc.</div>
 
 <h2>2. Tableau de compatibilité : ce qui fonctionne sur Mac vs ce qui risque de bloquer</h2>
@@ -87,7 +87,7 @@
 <tr>
   <td><b>Éditeur patché <code>HX Edit NAM.app</code></b><br>(<code>start-hx-edit-nam-macos.py</code>, <code>build-macos.py</code>)</td>
   <td><b style="color:#8a6100;">Apple Silicon (arm64) uniquement &middot; conditionnel</b></td>
-  <td>Injecte <code>frida-gadget 17.5.2</code> (<code>DYLD_INSERT_LIBRARIES</code>) et un panneau WebKit Objective-C (<code>tone_browser_macos.m</code>) dans <code>/Applications/Line6/HX Edit.app</code> pour ajouter les captures NAM et TONE3000. <b>Refusé sur Mac Intel (x86_64)</b>. Peut être bloqué selon votre version de macOS (sécurité/SIP/signature ad-hoc), si Xcode Command Line Tools manque, ou si <code>frida==17.5.2</code> n'a pas de binaire compatible avec votre Python.</td>
+  <td>Injecte <code>frida-gadget 17.5.2</code> (<code>DYLD_INSERT_LIBRARIES</code>) et un panneau WebKit Objective-C (<code>tone_browser_macos.m</code>) dans <code>/Applications/Line6/HX Edit.app</code> pour ajouter les captures NAM, TONE3000 et la gestion interactive de la clé publique (<code>TONE3000 key</code>). <b>Refusé sur Mac Intel (x86_64)</b>. Peut être bloqué selon votre version de macOS (sécurité/SIP/signature ad-hoc), si Xcode Command Line Tools manque, ou si <code>frida==17.5.2</code> n'a pas de binaire compatible avec votre Python.</td>
 </tr>
 <tr>
   <td><b>Éditeur Unbound complet connecté USB</b><br>(<code>start-hx-edit-nam.pyw</code>, Workbench greffé dans HX Edit, barre latérale C#, mode Focus temps réel, Level presets, Update your Floor graphique, indicateur DSP live)</td>
@@ -148,9 +148,9 @@
 <h3>Installation silencieuse en Terminal (équivalent Inno Setup <code>/VERYSILENT</code>)</h3>
 <pre>bash macos/setup-macos.sh --silent --lang fr --dir "$HOME/Applications/HX Edit Unbound" --desktop --no-training --art no --key skip</pre>
 <h3>Fabriquer un vrai <code>.pkg</code> et un vrai <code>.dmg</code> sur Mac (ou CI)</h3>
-<p>Depuis un Mac dans le dossier du projet :</p>
-<pre>bash macos/build-macos-dmg.sh 1.0.0</pre>
-<p>Le script produit <code>dist/HX-Edit-Unbound-Setup-1.0.0-macOS.pkg</code> (assistant graphique natif macOS via <code>pkgbuild</code> / <code>productbuild</code>) et <code>dist/HX-Edit-Unbound-Setup-1.0.0-macOS.dmg</code> (image disque <code>hdiutil</code>). Un workflow GitHub Actions prêt à l'emploi (<code>.github/workflows/build-macos.yml</code>) permet aussi de générer ces fichiers sur un runner <code>macos-14</code> sans posséder de Mac physique.</p>
+<p>Depuis un Mac dans le dossier <code>macos/</code> du projet :</p>
+<pre>bash macos/build-macos-dmg.sh 1.1.0</pre>
+<p>Le script produit <code>dist/HX-Edit-Unbound-Setup-1.1.0-macOS.pkg</code> (assistant graphique natif macOS via <code>pkgbuild</code> / <code>productbuild</code>) et <code>dist/HX-Edit-Unbound-Setup-1.1.0-macOS.dmg</code> (image disque <code>hdiutil</code>). Un workflow GitHub Actions prêt à l'emploi (<code>.github/workflows/build-macos.yml</code>) permet aussi de générer ces fichiers sur un runner <code>macos-14</code> sans posséder de Mac physique.</p>
 <h3>Mise à jour et désinstallation</h3>
 <p>Relancez simplement <code>Installer HX Edit Unbound.command</code> par-dessus l'installation existante pour mettre à jour les fichiers du programme. Pour désinstaller, double-cliquez sur <code>Desinstaller HX Edit Unbound.command</code> (ou exécutez <code>bash macos/uninstall-macos.sh</code>) : l'application et ses scripts sont supprimés, mais votre bibliothèque et votre clé dans <code>~/Library/Application Support/HX Edit NAM</code> sont conservées.</p>
 
@@ -176,7 +176,7 @@
 </ol>
 
 <h2>10. Clé TONE3000 et moteur de conversion NAM facultatif</h2>
-<p>Comme sur Windows, la clé publique TONE3000 commence par <code>t3k_pub_</code> (ne collez jamais une clé secrète) ; elle est enregistrée dans <code>~/Library/Application Support/HX Edit NAM/tone3000-publishable-key</code>. Le moteur de conversion NAM facultatif (<code>install-nam-training-macos.sh</code>) crée un environnement séparé dans <code>~/Library/Application Support/HX Edit NAM/Training</code> avec <code>torch</code>, <code>scipy</code> et <code>neural-amp-modeler</code>.</p>
+<p>Comme sur Windows, la clé publique TONE3000 commence par <code>t3k_pub_</code> (ne collez jamais une clé secrète) ; elle est enregistrée dans <code>~/Library/Application Support/HX Edit NAM/tone3000-publishable-key</code>. Vous pouvez la saisir à l'installation, la modifier ou la supprimer depuis le bouton <b>TONE3000 key</b> dans le panneau TONE3000 (mode <code>HX Edit NAM</code>), ou en Terminal via <code>bash macos/start-macos.sh --tone-key</code>. Le moteur de conversion NAM facultatif (<code>install-nam-training-macos.sh</code>) crée un environnement séparé dans <code>~/Library/Application Support/HX Edit NAM/Training</code> avec <code>torch</code>, <code>scipy</code> et <code>neural-amp-modeler</code>.</p>
 
 <h2 class="part">Partie C. Fonctions utilisables sur Mac</h2>
 
@@ -194,9 +194,10 @@
 <li>Vous pouvez charger des fichiers <code>.hlx</code>, <code>.hls</code> ou <code>.hlb</code> depuis le Workbench sur Mac, modifier la chaîne, les paramètres et les snapshots, puis exporter un nouveau preset ou bundle.</li>
 <li>L'<b>accordeur</b> utilise l'entrée audio sélectionnée dans le navigateur via Web Audio API ; sur Mac, sélectionnez l'entrée USB du Helix ou votre interface audio et autorisez le micro dans macOS.</li>
 </ul>
+<figure><img src="../screenshots/tuner-preview.png" alt="Accordeur intégré dans la barre supérieure du Workbench" style="max-width:420px;"><figcaption>L'accordeur intégré accessible depuis la barre supérieure du Workbench.</figcaption></figure>
 
 <h2>14. Mode HX Edit NAM natif (Apple Silicon uniquement)</h2>
-<p>Hérité de l'architecture macOS d'origine (<code>src/start-hx-edit-nam-macos.py</code> et <code>src/build-macos.py</code>), ce mode s'appuie sur <code>frida-gadget</code> injecté au démarrage d'une copie signée ad-hoc de <code>HX Edit.app</code>, accompagné d'une bibliothèque Cocoa/WebKit (<code>tone-browser-macos.dylib</code>) pour afficher TONE3000 et gérer les captures NAM.</p>
+<p>Hérité de l'architecture macOS d'origine (<code>src/start-hx-edit-nam-macos.py</code> et <code>src/build-macos.py</code>), ce mode s'appuie sur <code>frida-gadget</code> injecté au démarrage d'une copie signée ad-hoc de <code>HX Edit.app</code>, accompagné d'une bibliothèque Cocoa/WebKit (<code>tone-browser-macos.dylib</code>) pour afficher TONE3000 (avec le bouton <b>TONE3000 key</b>) et gérer les captures NAM.</p>
 <div class="warn">Ce mode n'embarque pas l'interface moderne du Workbench : il modifie l'application Line 6 classique pour les captures NAM et TONE3000 uniquement. Il nécessite impérativement un Mac <b>Apple Silicon (arm64)</b> et une copie intacte de <code>HX Edit 3.82</code>.</div>
 
 <h2>15. Limites et fonctions réservées à Windows</h2>
@@ -222,6 +223,7 @@
 <tr><td><code>bash macos/start-macos.sh --demo</code></td><td>Démarre directement le Workbench hors ligne dans le navigateur (port <code>8765</code>).</td></tr>
 <tr><td><code>bash macos/demo-workbench-macos.sh --resources "/chemin/res"</code></td><td>Démarre la démo Workbench avec un dossier de ressources HX Edit personnalisé.</td></tr>
 <tr><td><code>bash macos/start-macos.sh --hx-edit</code></td><td>Démarre le lanceur natif <code>HX Edit NAM</code> (Apple Silicon uniquement).</td></tr>
+<tr><td><code>bash macos/start-macos.sh --tone-key</code></td><td>Affiche l'état, enregistre ou supprime la clé publique TONE3000 (<code>t3k_pub_...</code>).</td></tr>
 <tr><td><code>bash macos/start-macos.sh --build-app</code></td><td>Compile le bundle autonome <code>HX Edit NAM.app</code> via <code>src/build-macos.py</code> (Apple Silicon + <code>uv</code> + Xcode CLT).</td></tr>
 <tr><td><code>bash macos/uninstall-macos.sh</code></td><td>Désinstalle l'application en gardant les captures et réglages utilisateur.</td></tr>
 </table>

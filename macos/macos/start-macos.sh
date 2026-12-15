@@ -12,6 +12,7 @@ FROM_APP=0
 MODE=""
 DRY_RUN=0
 SAFE=0
+TONE_KEY=0
 RESOURCES=""
 HX_SOURCE=""
 EXTRA_ARGS=()
@@ -45,6 +46,10 @@ while [ "$#" -gt 0 ]; do
       SAFE=1
       shift
       ;;
+    --tone-key)
+      TONE_KEY=1
+      shift
+      ;;
     --resources)
       RESOURCES="${2:-}"
       shift 2
@@ -65,7 +70,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     -h|--help)
       cat <<'EOF'
-Usage: start-macos.sh [--demo | --hx-edit | --build-app] [--resources PATH] [--hx-edit-source PATH] [--dry-run]
+Usage: start-macos.sh [--demo | --hx-edit | --build-app | --tone-key] [--resources PATH] [--hx-edit-source PATH] [--dry-run]
 EOF
       exit 0
       ;;
@@ -98,6 +103,46 @@ show_alert() {
   fi
   printf '%s\n' "$text" >&2
 }
+
+if [ "$TONE_KEY" -eq 1 ]; then
+  SETTINGS_DIR="$HOME/Library/Application Support/HX Edit NAM"
+  KEY_FILE="$SETTINGS_DIR/tone3000-publishable-key"
+  if [ -n "${T3K_PUBLISHABLE_KEY:-}" ]; then
+    printf '%s\n' "$(msg "T3K_PUBLISHABLE_KEY est définie et prioritaire sur la clé enregistrée." "T3K_PUBLISHABLE_KEY is set and takes precedence over the saved key.")"
+  fi
+  if [ -f "$KEY_FILE" ]; then
+    printf '%s\n' "$(msg "Une clé publique TONE3000 est enregistrée (sa valeur n'est jamais affichée)." "A saved TONE3000 Publishable Key exists (its value is never displayed).")"
+  else
+    printf '%s\n' "$(msg "Aucune clé enregistrée actuellement." "No key is currently saved.")"
+  fi
+  printf '%s\n' "$(msg "Entre une clé commençant par t3k_pub_, Entrée pour laisser inchangé, ou DELETE pour la supprimer :" "Enter a Publishable Key beginning with t3k_pub_, Enter to keep unchanged, or DELETE to remove it:")"
+  printf '%s' "$(msg "Clé TONE3000 : " "TONE3000 key: ")"
+  read -rs entered_key || true
+  printf '\n'
+  entered_key="$(printf '%s' "${entered_key:-}" | tr -d '[:space:]')"
+  if [ "$entered_key" = "DELETE" ]; then
+    rm -f "$KEY_FILE"
+    printf '%s\n' "$(msg "Clé TONE3000 enregistrée supprimée." "Saved TONE3000 key removed.")"
+    exit 0
+  elif [ -z "$entered_key" ]; then
+    printf '%s\n' "$(msg "Aucune modification effectuée." "No changes made.")"
+    exit 0
+  fi
+  case "$entered_key" in
+    t3k_pub_*)
+      mkdir -p "$SETTINGS_DIR"
+      umask 077
+      printf '%s' "$entered_key" > "$KEY_FILE"
+      chmod 600 "$KEY_FILE" 2>/dev/null || true
+      printf '%s\n' "$(msg "Clé publique TONE3000 enregistrée localement (sa valeur n'est pas affichée)." "TONE3000 Publishable Key saved locally (its value is not displayed).")"
+      exit 0
+      ;;
+    *)
+      printf '%s\n' "$(msg "Refusé : entre uniquement une clé publique commençant par t3k_pub_ (jamais une clé secrète)." "Not saved: enter only a Publishable Key beginning with t3k_pub_ (never a Secret Key).")" >&2
+      exit 1
+      ;;
+  esac
+fi
 
 PYTHON_BIN="$HERE/.venv/bin/python3"
 if [ ! -x "$PYTHON_BIN" ]; then
