@@ -435,6 +435,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
             # them), the Floor look and the NAM library.
             def tone_key_dialog():
                 # Key is deliberately masked; it is never included in trace/log output.
+                import subprocess
                 from tone_preview import KEY_FILE, publishable_key
                 if os.environ.get('T3K_PUBLISHABLE_KEY', '').strip():
                     message('T3K_PUBLISHABLE_KEY is set and takes precedence. Remove it to use a saved key.', 0x40)
