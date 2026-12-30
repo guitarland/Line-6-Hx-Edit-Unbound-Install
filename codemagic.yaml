@@ -1,0 +1,28 @@
+workflows:
+  macos-dmg-installer:
+    name: Build macOS DMG & PKG (HX Edit Unbound 1.1.0)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        INSTALLER_VERSION: "1.1.0"
+    scripts:
+      - name: Fetch companion tools if missing
+        script: |
+          cd macos
+          if [ ! -d helix-lt-nam ]; then
+            git clone https://github.com/andreidevs/helix-lt-nam.git helix-lt-nam
+            git -C helix-lt-nam checkout c94834768546393420692794fdbb27c9cc31d718
+          fi
+          if [ ! -d hx-unbound-floor ]; then
+            git clone --depth 1 https://github.com/Suddl3/hx-unbound-floor.git hx-unbound-floor
+          fi
+      - name: Build .pkg and .dmg installer
+        script: |
+          cd macos
+          chmod +x macos/*.sh macos/*.command
+          bash macos/build-macos-dmg.sh "$INSTALLER_VERSION"
+    artifacts:
+      - macos/dist/HX-Edit-Unbound-Setup-*-macOS.dmg
+      - macos/dist/HX-Edit-Unbound-Setup-*-macOS.pkg
+
