@@ -64,6 +64,7 @@ Source: "demo-workbench.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install-nam-training.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "docs\guide\HX-Edit-Unbound-Manual-EN.pdf"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "src\*"; DestDir: "{app}\src"; Excludes: "__pycache__\*,build\*,*-old"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Copy the base interpreter and libraries, never the developer .venv (whose pyvenv.cfg/python launcher
 ; embeds the build machine Python path). This runtime runs from {app}\runtime after relocation.
@@ -79,6 +80,7 @@ Source: "..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: ".
 [Icons]
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\HX-Edit-Unbound.ico"; Tasks: desktopicon
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\HX-Edit-Unbound.ico"; Tasks: startmenuicon
+Name: "{autoprograms}\{#MyAppName} - User Manual (EN)"; Filename: "{app}\docs\HX-Edit-Unbound-Manual-EN.pdf"; Tasks: startmenuicon
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-nam-training.ps1"" -BasePython ""{app}\runtime\python.exe"""; Description: "{cm:namtraining}"; Tasks: namtraining; Flags: postinstall
