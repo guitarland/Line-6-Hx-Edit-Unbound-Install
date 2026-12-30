@@ -20,25 +20,44 @@ GROUPS = {'amp': 'amp-only', 'amp-cab': 'amp+cab', 'pedal': 'pedals',
           'pedal-amp': 'pedal+amp', 'amp-pedal-cab': 'pedal+amp+cab', '': 'unidentified'}
 
 
+_SIDEBAR_BUILD_LOCK = threading.Lock()
+
+
 def prepare_sidebar(destination=None):
     """Explicit, bounded helper build. Never launches HX Edit or the child pane."""
     source = Path(__file__).with_name('NamLibrary.cs')
-    output = Path(destination or source.with_suffix('.exe'))
     digest = sha256(source.read_bytes()).hexdigest()
-    stamp = output.with_suffix(output.suffix + '.sha256')
-    if output.is_file() and stamp.is_file() and stamp.read_text(encoding='ascii').strip() == digest:
-        return output
-    compiler = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Microsoft.NET' / 'Framework' / 'v4.0.30319' / 'csc.exe'
-    if not compiler.is_file():
-        raise OSError('The .NET Framework compiler needed for the NAM sidebar is unavailable')
-    output.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x86', '/codepage:65001',
-                    '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll',
-                    '/out:' + str(output), str(source)], check=True, timeout=45,
-                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    stamp.write_text(digest + '\n', encoding='ascii')
-    return output
+    default_out = Path(destination or source.with_suffix('.exe'))
+    fallback_dir = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'bin'
+    fallback_out = fallback_dir / f'NamLibrary_{digest[:8]}.exe'
+
+    with _SIDEBAR_BUILD_LOCK:
+        for candidate in (default_out, fallback_out):
+            stamp = candidate.with_suffix(candidate.suffix + '.sha256')
+            if candidate.is_file() and stamp.is_file() and stamp.read_text(encoding='ascii').strip() == digest:
+                return candidate
+
+        compiler = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Microsoft.NET' / 'Framework' / 'v4.0.30319' / 'csc.exe'
+        if not compiler.is_file():
+            raise OSError('The .NET Framework compiler needed for the NAM sidebar is unavailable')
+
+        targets = [default_out] if destination else [default_out, fallback_out]
+        last_err = None
+        for out_path in targets:
+            try:
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x86', '/codepage:65001',
+                                '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll',
+                                '/out:' + str(out_path), str(source)], check=True, timeout=45,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                stamp = out_path.with_suffix(out_path.suffix + '.sha256')
+                stamp.write_text(digest + '\n', encoding='ascii')
+                return out_path
+            except (OSError, subprocess.SubprocessError) as error:
+                last_err = error
+                continue
+        raise last_err
 
 
 def classification_revision(entry):

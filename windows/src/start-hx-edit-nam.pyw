@@ -435,32 +435,63 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
             # them), the Floor look and the NAM library.
             def tone_key_dialog():
                 # Key is deliberately masked; it is never included in trace/log output.
-                import tkinter as tk
-                from tkinter import simpledialog, messagebox
                 from tone_preview import KEY_FILE, publishable_key
                 if os.environ.get('T3K_PUBLISHABLE_KEY', '').strip():
                     message('T3K_PUBLISHABLE_KEY is set and takes precedence. Remove it to use a saved key.', 0x40)
                     return
-                root = tk.Tk(); root.withdraw()
-                try:
-                    current = publishable_key(environ={}, key_file=KEY_FILE)
-                    value = simpledialog.askstring('TONE3000 Publishable Key',
-                        'Enter a key beginning with t3k_pub_. Leave blank to remove the saved key.',
-                        initialvalue=current, show='*', parent=root)
-                    if value is None:return
-                    value = value.strip()
-                    if value and not re.fullmatch(r't3k_pub_[A-Za-z0-9_-]{8,256}', value):
-                        messagebox.showerror('Invalid key', 'Use a TONE3000 Publishable Key (t3k_pub_…). Secret keys are not accepted.', parent=root)
-                        return
-                    if value:
-                        KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
-                        temporary = KEY_FILE.with_suffix('.tmp')
-                        temporary.write_text(value + '\n', encoding='utf-8')
-                        os.replace(temporary, KEY_FILE)
-                    else:
-                        KEY_FILE.unlink(missing_ok=True)
-                finally:
-                    root.destroy()
+                current = publishable_key(environ={}, key_file=KEY_FILE)
+                ps_script = r"""
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$f = New-Object System.Windows.Forms.Form
+$f.Text = 'TONE3000 Publishable Key'
+$f.Size = New-Object System.Drawing.Size(460, 175)
+$f.StartPosition = 'CenterScreen'
+$f.FormBorderStyle = 'FixedDialog'
+$f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.TopMost = $true
+$f.BackColor = [System.Drawing.Color]::FromArgb(24,26,32)
+$f.ForeColor = [System.Drawing.Color]::White
+$lbl = New-Object System.Windows.Forms.Label
+$lbl.Text = 'Enter a key beginning with t3k_pub_. Leave blank to remove the saved key:'
+$lbl.Location = New-Object System.Drawing.Point(16, 16)
+$lbl.Size = New-Object System.Drawing.Size(415, 22)
+$tb = New-Object System.Windows.Forms.TextBox
+$tb.Location = New-Object System.Drawing.Point(16, 44)
+$tb.Size = New-Object System.Drawing.Size(410, 24)
+$tb.UseSystemPasswordChar = $true
+$tb.Text = $env:HX_T3K_INIT
+$ok = New-Object System.Windows.Forms.Button
+$ok.Text = 'Save'; $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+$ok.Location = New-Object System.Drawing.Point(260, 88); $ok.Size = New-Object System.Drawing.Size(80, 28)
+$ca = New-Object System.Windows.Forms.Button
+$ca.Text = 'Cancel'; $ca.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+$ca.Location = New-Object System.Drawing.Point(346, 88); $ca.Size = New-Object System.Drawing.Size(80, 28)
+$f.Controls.AddRange(@($lbl, $tb, $ok, $ca))
+$f.AcceptButton = $ok; $f.CancelButton = $ca
+if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $tb.Text } else { exit 2 }
+"""
+                env = os.environ.copy()
+                env['HX_T3K_INIT'] = current
+                proc = subprocess.run(
+                    ['powershell.exe', '-NoProfile', '-STA', '-Command', ps_script],
+                    capture_output=True, text=True, env=env,
+                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+                )
+                if proc.returncode != 0:
+                    return
+                value = (proc.stdout or '').strip()
+                if value and not re.fullmatch(r't3k_pub_[A-Za-z0-9_-]{8,256}', value):
+                    message('Invalid key: use a TONE3000 Publishable Key (t3k_pub_…). Secret keys are not accepted.', 0x10)
+                    return
+                if value:
+                    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    temporary = KEY_FILE.with_suffix('.tmp')
+                    temporary.write_text(value + '\n', encoding='utf-8')
+                    os.replace(temporary, KEY_FILE)
+                    message('TONE3000 Publishable Key saved. Reopen TONE3000 to use it.', 0x40)
+                else:
+                    KEY_FILE.unlink(missing_ok=True)
+                    message('Saved TONE3000 Publishable Key removed.', 0x40)
 
             def unbound_choice(name):
                 if name == 'level' and preview.level:

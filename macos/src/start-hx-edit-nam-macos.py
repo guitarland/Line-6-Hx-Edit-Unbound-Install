@@ -25,7 +25,7 @@ CONVERTER = next(
     ROOT.parent / 'helix-lt-nam' / 'tools' / 'nam2ir.py',
 )
 TITLE = 'HX Edit Unbound'
-APP_SUPPORT = Path.home() / 'Library' / 'Application Support' / TITLE
+APP_SUPPORT = Path.home() / 'Library' / 'Application Support' / 'HX Edit NAM'
 
 
 def dialog(text, confirm=False):
