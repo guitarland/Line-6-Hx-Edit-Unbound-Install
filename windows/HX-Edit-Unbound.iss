@@ -78,6 +78,7 @@ Source: "{#PythonBase}\*.dll"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#PythonBase}\LICENSE.txt"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#PythonBase}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonBase}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages\*,__pycache__\*,test\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PythonBase}\tcl\*"; DestDir: "{app}\runtime\Lib"; Excludes: "*.lib,*.sh,nmake\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonSitePackages}\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__\*,*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Excludes: ".git\*,__pycache__\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: ".git\*,__pycache__\*,helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
