@@ -20,7 +20,7 @@ GROUPS = {'amp': 'amp-only', 'amp-cab': 'amp+cab', 'pedal': 'pedals',
           'pedal-amp': 'pedal+amp', 'amp-pedal-cab': 'pedal+amp+cab', '': 'unidentified'}
 
 
-_SIDEBAR_BUILD_LOCK = threading.Lock()
+_SIDEBAR_BUILD_LOCK = Lock()
 
 
 def prepare_sidebar(destination=None):
