@@ -271,11 +271,18 @@ if [ "$ARCH" != "arm64" ]; then
   exit 1
 fi
 
+if [ "$SAFE" -eq 1 ]; then
+  EXTRA_ARGS+=("--floor-reference")
+fi
+
 APP_BUNDLE="$HERE/src/build/HX Edit NAM.app"
 if [ -d "$APP_BUNDLE" ]; then
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "Would open: $APP_BUNDLE"
+    echo "Would open: $APP_BUNDLE ${EXTRA_ARGS[*]}"
     exit 0
+  fi
+  if [ "${#EXTRA_ARGS[@]}" -gt 0 ]; then
+    exec open "$APP_BUNDLE" --args "${EXTRA_ARGS[@]}"
   fi
   exec open "$APP_BUNDLE"
 fi

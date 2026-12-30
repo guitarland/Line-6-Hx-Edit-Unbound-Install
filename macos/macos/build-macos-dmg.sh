@@ -37,7 +37,7 @@ copy_tree_filtered() {
 }
 
 # Stage core files into pkg payload
-for f in README.md HX-Edit-Unbound.png HX-Edit-Unbound.ico helix_native.py; do
+for f in README.md README-MACOS.md HX-Edit-Unbound.png HX-Edit-Unbound.ico requirements-dev.txt requirements-train.txt; do
   [ -f "$REPO_ROOT/$f" ] && cp -f "$REPO_ROOT/$f" "$PKG_PAYLOAD/$f"
 done
 copy_tree_filtered "$REPO_ROOT/src" "$PKG_PAYLOAD/src"
@@ -79,15 +79,21 @@ else
 fi
 APP_PARENT="$(dirname "$INSTALL_DIR")"
 
-bash "$INSTALL_DIR/macos/setup-macos.sh" \
-  --silent \
-  --dir "$INSTALL_DIR" \
-  --app-dir "$APP_PARENT" \
-  --no-desktop \
-  --no-training \
-  --art no \
-  --key skip \
-  --no-launch || true
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || echo '')"
+if [ "$(id -u)" -eq 0 ] && [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ]; then
+  chown -R "$CONSOLE_USER" "$INSTALL_DIR" 2>/dev/null || true
+  su - "$CONSOLE_USER" -c "bash \"$INSTALL_DIR/macos/setup-macos.sh\" --silent --dir \"$INSTALL_DIR\" --app-dir \"$APP_PARENT\" --no-desktop --no-training --art no --key skip --no-launch" || true
+else
+  bash "$INSTALL_DIR/macos/setup-macos.sh" \
+    --silent \
+    --dir "$INSTALL_DIR" \
+    --app-dir "$APP_PARENT" \
+    --no-desktop \
+    --no-training \
+    --art no \
+    --key skip \
+    --no-launch || true
+fi
 
 exit 0
 EOF

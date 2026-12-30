@@ -233,7 +233,7 @@ TARGET_REAL="$(cd "$TARGET_DIR" && pwd -P)"
 printf '%s\n' "$LANG_CHOICE" > "$TARGET_REAL/.install-lang"
 
 if [ "$SOURCE_ROOT" != "$TARGET_REAL" ]; then
-  for item in README.md HX-Edit-Unbound.png HX-Edit-Unbound.ico helix_native.py; do
+  for item in README.md README-MACOS.md HX-Edit-Unbound.png HX-Edit-Unbound.ico; do
     if [ -f "$SOURCE_ROOT/$item" ]; then
       cp -f "$SOURCE_ROOT/$item" "$TARGET_REAL/$item"
     fi
@@ -320,7 +320,7 @@ else
       "  ..  Installing required Python packages..."
   "$VENV_PY" -m pip install --quiet --upgrade pip || true
   "$VENV_PY" -m pip install --quiet --disable-pip-version-check \
-    msgpack==1.2.4 numpy pillow sounddevice==0.5.6 soundfile==0.14.0 pyusb==1.3.1 libusb-package==1.0.30.1
+    msgpack==1.2.4 numpy pillow==13.0.0 sounddevice==0.5.6 soundfile==0.14.0 pyusb==1.3.1 libusb-package==1.0.30.1
   ok "$(msg "Paquets Python de base installés" "Base Python packages installed")"
 fi
 
@@ -470,16 +470,13 @@ KEY_FILE="$SETTINGS_DIR/tone3000-publishable-key"
 if [ "$T3K_KEY" = "skip" ]; then
   skip_msg "$(msg "Clé TONE3000 ignorée" "TONE3000 key left out")"
 elif [ -n "$T3K_KEY" ]; then
-  case "$T3K_KEY" in
-    t3k_pub_*)
-      mkdir -p "$SETTINGS_DIR"
-      printf '%s' "$T3K_KEY" > "$KEY_FILE"
-      ok "$(msg "Clé publique TONE3000 enregistrée" "TONE3000 Publishable Key saved")"
-      ;;
-    *)
-      stop_setup "$(msg "Clé TONE3000 invalide : elle doit commencer par t3k_pub_." "Invalid TONE3000 key: it must start with t3k_pub_.")"
-      ;;
-  esac
+  if [[ "$T3K_KEY" =~ ^t3k_pub_[^[:space:]]+$ ]]; then
+    mkdir -p "$SETTINGS_DIR"
+    printf '%s' "$T3K_KEY" > "$KEY_FILE"
+    ok "$(msg "Clé publique TONE3000 enregistrée" "TONE3000 Publishable Key saved")"
+  else
+    stop_setup "$(msg "Clé TONE3000 invalide : elle doit commencer par t3k_pub_." "Invalid TONE3000 key: it must start with t3k_pub_.")"
+  fi
 elif [ -f "$KEY_FILE" ]; then
   skip_msg "$(msg "Clé TONE3000 déjà enregistrée" "A TONE3000 key is already saved")"
 elif [ "$SILENT" -eq 0 ]; then

@@ -4,6 +4,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 if [ -f "$HERE/macos/uninstall-macos.sh" ]; then
   exec bash "$HERE/macos/uninstall-macos.sh" "$@"
+elif [ -f "$HERE/HX Edit Unbound Files/macos/uninstall-macos.sh" ]; then
+  exec bash "$HERE/HX Edit Unbound Files/macos/uninstall-macos.sh" "$@"
 elif [ -f "$HERE/uninstall-macos.sh" ]; then
   exec bash "$HERE/uninstall-macos.sh" "$@"
 else

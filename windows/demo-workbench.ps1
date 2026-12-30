@@ -27,7 +27,7 @@ if (Test-Path -LiteralPath $RuntimePython -PathType Leaf) {
 }
 $Launcher = Join-Path $Here 'src\workbench_demo.py'
 
-if (-not (Test-Path -LiteralPath $Python)) {
+if ([string]::IsNullOrWhiteSpace($Python) -or -not (Test-Path -LiteralPath $Python)) {
   Write-Host 'HX Edit Unbound is not set up yet. Run .\setup.ps1 first.' -ForegroundColor Yellow
   exit 1
 }

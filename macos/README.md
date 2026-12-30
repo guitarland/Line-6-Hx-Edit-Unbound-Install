@@ -7,7 +7,7 @@
 ![HX Edit Unbound: the Workbench with the block picker open on NAM captures](docs/screenshots/picker-showcase.png)
 <p align="center"><em>The Workbench on a full preset, picking a NAM capture for a new block.</em></p>
 
-> **A test build.** Windows only. It has run on one Helix Floor with HX Unbound Floor firmware. Not tested: stock Floor firmware, the NAM Pedal firmware, other Helix units. [What has run on a Floor](docs/FLOOR-WORKFLOW.md#status-november-26).
+> **A test build.** Windows only. It has run on one Helix Floor with HX Unbound Floor firmware. Not tested: stock Floor firmware, the NAM Pedal firmware, other Helix units. [What has run on a Floor](../windows/docs/FLOOR-WORKFLOW.md#status-november-26).
 
 ## Get started
 
@@ -108,16 +108,16 @@ On a stock Floor, do not add a NAM block: the stock firmware has none. Your capt
 ## Documents
 
 - [Setup in detail](docs/FLOOR-SETUP.md)
-- [What's new](docs/CHANGES.md)
-- [Workflow and test status](docs/FLOOR-WORKFLOW.md): what each action does and what has run on a Floor.
-- [Product vision and roadmap](docs/PRODUCT-VISION.md)
+- [What's new](../windows/docs/CHANGES.md)
+- [Workflow and test status](../windows/docs/FLOOR-WORKFLOW.md): what each action does and what has run on a Floor.
+- [Product vision and roadmap](../windows/docs/PRODUCT-VISION.md)
 - [Firmware/editor compatibility](https://github.com/Suddl3/hx-unbound-floor/blob/main/EDITOR.md)
 
 ## Credits
 
 - **nocaseguy** ([hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite)): his work putting Neural Amp Modeler (NAM A2 Lite) into stock Line 6 firmware, so NAM captures run on the HX Stomp, HX Stomp XL and HX Effects' own DSP, is what started HX Unbound and this editor.
 - **savedadodo** (HX Unbound Floor): the firmware, the Floor's Focus View that Focus Mode and Rig on stage are modelled on, and the reviews of this editor.
-- **Andrei Eronin** ([andreidevs/hx-edit-nam](https://github.com/andreidevs/hx-edit-nam)): HX Edit Unbound began as a fork of his project, which first brought TONE3000 and NAM captures into HX Edit. His commits are kept in this repository's history; his README is preserved in [README_UPSTREAM.md](docs/README_UPSTREAM.md). The converter comes from his [helix-lt-nam](https://github.com/andreidevs/helix-lt-nam).
+- **Andrei Eronin** ([andreidevs/hx-edit-nam](https://github.com/andreidevs/hx-edit-nam)): HX Edit Unbound began as a fork of his project, which first brought TONE3000 and NAM captures into HX Edit. His commits are kept in this repository's history; his README is preserved in [README_UPSTREAM.md](../windows/docs/README_UPSTREAM.md). The converter comes from his [helix-lt-nam](https://github.com/andreidevs/helix-lt-nam).
 - [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) by Steven Atkinson. Level presets can use NAM's standard reamp file as a test signal when you already have it; it is not distributed here.
 - Thanks to the HX Unbound community on Discord for testing and reports, among them Pesketron.
 

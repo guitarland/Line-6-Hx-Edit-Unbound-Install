@@ -19,7 +19,11 @@ from prepare_editor_macos import EDITOR_BINARY, prepare_editor, run
 
 
 ROOT = Path(__file__).resolve().parent
-CONVERTER = ROOT / 'helix-lt-nam' / 'tools' / 'nam2ir.py'
+CONVERTER = next(
+    (p / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for p in (ROOT, ROOT.parent, ROOT.parent.parent)
+     if (p / 'helix-lt-nam' / 'tools' / 'nam2ir.py').exists()),
+    ROOT.parent / 'helix-lt-nam' / 'tools' / 'nam2ir.py',
+)
 TITLE = 'HX Edit Unbound'
 APP_SUPPORT = Path.home() / 'Library' / 'Application Support' / TITLE
 

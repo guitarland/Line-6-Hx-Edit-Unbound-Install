@@ -33,8 +33,12 @@ for arg in "$@"; do
   ARGS+=("$arg")
 done
 
-if [ "$HAS_RES" -eq 0 ] && [ -f "/Applications/Line6/HX Edit.app/Contents/Resources/HelixModelDefs.bin" ]; then
-  ARGS+=("--resources" "/Applications/Line6/HX Edit.app/Contents/Resources")
+if [ "$HAS_RES" -eq 0 ]; then
+  if [ -f "/Applications/Line6/HX Edit.app/Contents/Resources/HelixModelDefs.bin" ]; then
+    ARGS+=("--resources" "/Applications/Line6/HX Edit.app/Contents/Resources")
+  elif [ -f "$HOME/Applications/Line6/HX Edit.app/Contents/Resources/HelixModelDefs.bin" ]; then
+    ARGS+=("--resources" "$HOME/Applications/Line6/HX Edit.app/Contents/Resources")
+  fi
 fi
 
 export PYTHONPATH="$HERE/src${PYTHONPATH:+:$PYTHONPATH}"

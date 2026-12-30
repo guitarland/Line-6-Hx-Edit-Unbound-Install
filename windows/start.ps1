@@ -116,7 +116,7 @@ if ($Safe -and ($FullUnbound -or $Unbound)) { throw 'Choose one launch profile.'
 $HardwareArguments = if ($Safe) { @('--floor-reference') } else { @('--unbound') }
 $Arguments = @("`"$Launcher`"") + $HardwareArguments
 
-if (-not (Test-Path -LiteralPath $Pythonw)) {
+if ([string]::IsNullOrWhiteSpace($Pythonw) -or -not (Test-Path -LiteralPath $Pythonw)) {
   Write-Host 'HX Edit Unbound is not set up yet. Run .\setup.ps1 first.' -ForegroundColor Yellow
   exit 1
 }

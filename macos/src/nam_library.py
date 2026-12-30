@@ -17,7 +17,8 @@ from capture_icons import UPLOADED, icon_for, known_icons, pick as pick_icon, pi
 from nam_convert import IR_NAME_LIMIT, ascii_name, keep_end
 
 
-FOLDER = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'NAM Library'
+_APP_DATA_ROOT = (Path.home() / 'Library' / 'Application Support') if sys.platform == 'darwin' else Path(os.environ.get('LOCALAPPDATA', Path.home()))
+FOLDER = _APP_DATA_ROOT / 'HX Edit NAM' / 'NAM Library'
 PAGE = Path(__file__).with_name('library_card.html')
 FLOOR_PACKS = Path(__file__).with_name('floor_packs.js')
 GEARS = {'amp': 'Amp', 'amp-cab': 'Amp + cab', 'pedal': 'Pedal', 'preamp': 'Preamp',

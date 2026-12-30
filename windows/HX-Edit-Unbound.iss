@@ -40,11 +40,21 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 french.namtraining=Installer le moteur de conversion NAM (téléchargement Internet, plusieurs centaines de Mo)
 english.namtraining=Install NAM conversion engine (Internet download, several hundred MB)
+french.desktopicon=Créer un raccourci sur le Bureau
+english.desktopicon=Create a desktop shortcut
+french.startmenuicon=Créer un raccourci dans le menu Démarrer
+english.startmenuicon=Create a Start Menu shortcut
+french.shortcutsgroup=Raccourcis supplémentaires:
+english.shortcutsgroup=Additional shortcuts:
+french.optionalgroup=Modules optionnels:
+english.optionalgroup=Optional modules:
+french.launchapp=Démarrer {#MyAppName}
+english.launchapp=Launch {#MyAppName}
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis supplémentaires:"; Flags: checkedonce
-Name: "startmenuicon"; Description: "Créer un raccourci dans le menu Démarrer"; GroupDescription: "Raccourcis supplémentaires:"; Flags: checkedonce
-Name: "namtraining"; Description: "{cm:namtraining}"; GroupDescription: "Modules optionnels:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:desktopicon}"; GroupDescription: "{cm:shortcutsgroup}"; Flags: checkedonce
+Name: "startmenuicon"; Description: "{cm:startmenuicon}"; GroupDescription: "{cm:shortcutsgroup}"; Flags: checkedonce
+Name: "namtraining"; Description: "{cm:namtraining}"; GroupDescription: "{cm:optionalgroup}"; Flags: unchecked
 
 [Files]
 Source: "{#LauncherPath}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
@@ -54,7 +64,7 @@ Source: "demo-workbench.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install-nam-training.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "src\*"; DestDir: "{app}\src"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "src\*"; DestDir: "{app}\src"; Excludes: "__pycache__\*,build\*,*-old"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Copy the base interpreter and libraries, never the developer .venv (whose pyvenv.cfg/python launcher
 ; embeds the build machine Python path). This runtime runs from {app}\runtime after relocation.
 Source: "{#PythonBase}\python*.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
@@ -63,13 +73,13 @@ Source: "{#PythonBase}\LICENSE.txt"; DestDir: "{app}\runtime"; Flags: ignorevers
 Source: "{#PythonBase}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonBase}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages\*,__pycache__\*,test\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonSitePackages}\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__\*,*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: "helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Excludes: ".git\*,__pycache__\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: ".git\*,__pycache__\*,helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: startmenuicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\HX-Edit-Unbound.ico"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\HX-Edit-Unbound.ico"; Tasks: startmenuicon
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-nam-training.ps1"" -BasePython ""{app}\runtime\python.exe"""; Description: "{cm:namtraining}"; Tasks: namtraining; Flags: postinstall
-Filename: "{app}\{#MyAppExeName}"; Description: "Démarrer {#MyAppName}"; Flags: shellexec nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:launchapp}"; Flags: shellexec nowait postinstall skipifsilent

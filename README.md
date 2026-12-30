@@ -40,7 +40,7 @@
 |---|---|---|
 | [`windows/`](windows/) | **Windows 10 / 11 (64-bit)** | Inno Setup script (`HX-Edit-Unbound.iss`), 7-Zip packager (`build-installer.ps1`), setup/launcher scripts (`setup.ps1`, `start.ps1`, `demo-workbench.ps1`, `install-nam-training.ps1`, `installer.cmd`, `uninstall.cmd`), C# launcher (`HX-Edit-Unbound.exe`), full `src/`, `helix-lt-nam/` &amp; `hx-unbound-floor/` tools, PDF manuals (EN &amp; FR). |
 | [`macos/`](macos/) | **macOS (Intel &amp; Apple Silicon)** | Standalone macOS installer (`Installer HX Edit Unbound.command`), Bash installer/launchers (`setup-macos.sh`, `start-macos.sh`, `demo-workbench-macos.sh`, `install-nam-training-macos.sh`, `uninstall-macos.sh`, `build-macos-dmg.sh`), ZIP packager (`build-installer-mac.ps1`), full macOS-ready `src/`, companion tools, macOS PDF manuals (EN &amp; FR). |
-| [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
+| [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`39` screenshots + app icon). |
 
 > **Where to download prebuilt installers (`.exe` / `.zip` / `.dmg` / `.pkg`)?**  
 > GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-macOS.zip`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/).

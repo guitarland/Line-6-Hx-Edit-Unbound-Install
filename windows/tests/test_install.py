@@ -123,8 +123,8 @@ class ScriptTests(unittest.TestCase):
 
     def test_inno_does_not_auto_launch_and_sets_icon(self):
         installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        self.assertNotIn('Filename: "{app}\\{#MyAppExeName}"', installer)
         self.assertIn('IconFilename: "{app}\\HX-Edit-Unbound.ico"', installer)
+        self.assertIn('Flags: shellexec nowait postinstall skipifsilent', installer)
 
     def test_setup_checks_and_installs_what_the_docs_name(self):
         setup = (REPO / 'setup.ps1').read_text(encoding='utf-8')
@@ -143,7 +143,8 @@ class ScriptTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
+        gitignore = (REPO / '.gitignore') if (REPO / '.gitignore').exists() else (REPO.parent / '.gitignore')
+        self.assertIn('.venv/', gitignore.read_text(encoding='utf-8'))
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
         # counts as a failure there even when redirected; each step checks its own exit code instead)
         self.assertIn("$ErrorActionPreference = 'Continue'", setup)
@@ -171,6 +172,10 @@ class ScriptTests(unittest.TestCase):
             self.assertIn('Run .\\setup.ps1 first.', first.stdout)
             (folder / '.venv' / 'Scripts').mkdir(parents=True)
             (folder / '.venv' / 'Scripts' / 'pythonw.exe').write_bytes(b'')
+            fake_home = folder / 'fake_py_home'
+            fake_home.mkdir()
+            (fake_home / 'pythonw.exe').write_bytes(b'')
+            (folder / '.venv' / 'pyvenv.cfg').write_text(f'home = {fake_home}\n', encoding='utf-8')
             second = run()
             self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
             self.assertIn('Would start: ', second.stdout)

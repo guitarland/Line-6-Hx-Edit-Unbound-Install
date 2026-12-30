@@ -4,6 +4,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 if [ -f "$HERE/macos/setup-macos.sh" ]; then
   exec bash "$HERE/macos/setup-macos.sh" "$@"
+elif [ -f "$HERE/HX Edit Unbound Files/macos/setup-macos.sh" ]; then
+  exec bash "$HERE/HX Edit Unbound Files/macos/setup-macos.sh" "$@"
 elif [ -f "$HERE/setup-macos.sh" ]; then
   exec bash "$HERE/setup-macos.sh" "$@"
 else

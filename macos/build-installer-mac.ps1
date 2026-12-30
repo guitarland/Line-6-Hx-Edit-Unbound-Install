@@ -81,7 +81,7 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
     add_file(zf, root / "macos" / "Installer HX Edit Unbound.command", Path("Installer HX Edit Unbound.command"), force_exec=True)
     add_file(zf, root / "macos" / "Desinstaller HX Edit Unbound.command", Path("Desinstaller HX Edit Unbound.command"), force_exec=True)
 
-    for item in ("README.md", "README-MACOS.md", "HX-Edit-Unbound.png", "HX-Edit-Unbound.ico", "helix_native.py", "requirements-dev.txt", "requirements-train.txt"):
+    for item in ("README.md", "README-MACOS.md", "HX-Edit-Unbound.png", "HX-Edit-Unbound.ico", "requirements-dev.txt", "requirements-train.txt"):
         p = root / item
         if p.is_file():
             add_file(zf, p, Path(item))
@@ -92,7 +92,8 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
             p = root / "docs" / "guide" / doc
         if p.is_file():
             add_file(zf, p, Path("docs") / doc)
-    add_tree(zf, root / "docs" / "guide", Path("docs") / "guide")
+    if (root / "docs" / "screenshots").is_dir():
+        add_tree(zf, root / "docs" / "screenshots", Path("docs") / "screenshots")
 
     add_tree(zf, root / "macos", Path("macos"))
     add_tree(zf, root / "src", Path("src"))
