@@ -25,6 +25,10 @@ if ($existing -and (Test-NamTrainingPython $existing)) {
 
 $trainingRoot = Join-Path $env:LOCALAPPDATA 'HX Edit NAM\Training'
 $python = Join-Path $trainingRoot 'Scripts\python.exe'
+if (Test-NamTrainingPython $python) {
+  Write-Host "NAM training is already installed: $python"
+  exit 0
+}
 if (-not (Test-Path -LiteralPath $python)) {
   if (-not (Test-Path -LiteralPath $BasePython)) {
     throw "The application Python was not found: $BasePython"
@@ -34,8 +38,13 @@ if (-not (Test-Path -LiteralPath $python)) {
 }
 
 Write-Host 'Installing CPU-compatible NAM training packages. This needs an Internet connection and may take several minutes.'
-& $python -m pip install torch scipy neural-amp-modeler
-if ($LASTEXITCODE -ne 0) { throw 'NAM training package installation failed.' }
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+  & $python -m pip install --disable-pip-version-check torch scipy neural-amp-modeler
+  $pipExit = $LASTEXITCODE
+} finally { $ErrorActionPreference = $prevPref }
+if ($pipExit -ne 0) { throw 'NAM training package installation failed.' }
 if (-not (Test-NamTrainingPython $python)) { throw 'The installed NAM training environment did not pass its import check.' }
 
 Write-Host "NAM training is ready: $python"
