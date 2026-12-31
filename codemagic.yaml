@@ -1,11 +1,11 @@
 workflows:
   macos-dmg-installer:
-    name: Build macOS DMG & PKG (HX Edit Unbound 1.2)
+    name: Build macOS DMG & PKG (HX Edit Unbound 1.2.0)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
       vars:
-        INSTALLER_VERSION: "1.2"
+        INSTALLER_VERSION: "1.2.0"
     scripts:
       - name: Fetch companion tools if missing
         script: |

@@ -9,7 +9,7 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
-VERSION="${1:-1.2}"
+VERSION="${1:-1.2.0}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 if [ -d "$SCRIPT_DIR/../src" ]; then
   REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
