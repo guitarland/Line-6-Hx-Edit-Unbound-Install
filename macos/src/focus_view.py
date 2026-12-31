@@ -304,7 +304,7 @@ def tidy_looks(looks, assign, scenes, models):
     return looks
 
 
-FLOOR_ASKS = ('refresh', 'send', 'apply', 'check', 'use', 'artGet', 'artStop', 'restarted', 'diagnose')
+FLOOR_ASKS = ('refresh', 'send', 'apply', 'check', 'use', 'artGet', 'artStop', 'restarted', 'diagnose', 'pickLiveJson')
 ART_VARIANTS = ('named', 'plain', 'captures')   # floor_send.ART_FILES (the real-gear pack with brand names, or plain), or the full-size capture pictures
 GEAR_CHOICES = ('helix-3d', 'real-3d', 'real-named', 'real-plain')     # nam_catalog.GEAR_CHOICES: Show gear as
 

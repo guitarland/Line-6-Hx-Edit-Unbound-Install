@@ -1509,18 +1509,54 @@ class FloorActions:
         """Art packs' "Done" on its "Restart your Floor" note: the player turned the Floor off and on."""
         return floor_restarted(getattr(self.library, 'folder', None))
 
+    def pick_live_json(self, chosen_path=None):
+        """Prompt the user to pick their firmware's .live.json file, save it, and re-run diagnostics."""
+        if chosen_path is None:
+            if sys.platform == 'darwin':
+                import subprocess
+                res = subprocess.run(
+                    ['osascript', '-e', 'POSIX path of (choose file with prompt "Select your firmware .live.json file")'],
+                    capture_output=True, text=True)
+                chosen_path = res.stdout.strip() if res.returncode == 0 else ''
+            else:
+                import tkinter as tk
+                from tkinter import filedialog
+                root = tk.Tk()
+                root.withdraw()
+                try:
+                    root.attributes('-topmost', True)
+                except tk.TclError:
+                    pass
+                chosen_path = filedialog.askopenfilename(
+                    parent=root,
+                    title='Select the .live.json file created with your firmware',
+                    filetypes=[('Firmware live.json', '*.live.json'), ('JSON files', '*.json'), ('All files', '*.*')])
+                root.destroy()
+        if chosen_path and Path(chosen_path).is_file():
+            if self.settings is not None:
+                self.settings['floorLiveJson'] = str(chosen_path)
+            else:
+                from nam_catalog import save_setting
+                save_setting('floorLiveJson', str(chosen_path))
+            return self.diagnose_and_repair()
+        return self.last_diag
+
     def diagnose_and_repair(self):
-        """1-click Diagnostics & Repair: verifies Floor tools, USB packages, HX Edit 3.82, auto-links .live.json if
-        found in Downloads/Desktop/app data, and reports USB permission or firmware mismatch hints."""
+        """1-click Diagnostics & Repair: searches Downloads/Desktop/Documents/AppData recursively for .live.json,
+        auto-links the newest one, checks Floor tools / USB / HX Edit 3.82, and reports plain-language fixes."""
         settings = _settings() if self.settings is None else self.settings
         repaired = []
         if live_json(settings) is None:
-            search_dirs = [Path.home() / 'Downloads', Path.home() / 'Desktop', ROOT,
-                           Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM']
+            search_dirs = [Path.home() / 'Downloads', Path.home() / 'Desktop', Path.home() / 'Documents', ROOT,
+                           Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM',
+                           Path.home() / 'Library' / 'Application Support' / 'HX Edit NAM']
             candidates = []
             for d in search_dirs:
                 if d.is_dir():
-                    candidates.extend(d.glob('*.live.json'))
+                    try:
+                        candidates.extend(p for p in d.rglob('*.live.json') if p.is_file())
+                    except OSError:
+                        pass
             candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
             if candidates:
                 chosen = str(candidates[0])
@@ -1530,23 +1566,36 @@ class FloorActions:
                     from nam_catalog import save_setting
                     save_setting('floorLiveJson', chosen)
                 repaired.append(f'linked {candidates[0].name}')
-        ready, missing = readiness(settings)
+        issues = []
+        root = tools_root(settings)
+        if not root or tools_contract(root) < TOOLS_CONTRACT:
+            issues.append('Floor tools are missing or outdated — reinstall HX Edit Unbound.')
+        if not hx_edit_res():
+            issues.append('Line 6 HX Edit 3.82 was not found — install HX Edit 3.82 from Line 6.')
+        try:
+            import usb  # noqa: F401
+            import libusb_package  # noqa: F401
+        except ImportError:
+            issues.append('USB driver packages are missing — run setup.ps1 (or reinstall) to repair.')
+        needs_live = live_json(settings) is None
+        if needs_live:
+            issues.append('Firmware file (.live.json) not found automatically — click "Select .live.json…" and pick the file created with your firmware.')
         seen = load_seen(getattr(self.library, 'folder', None)) or {}
         why = seen.get('why')
-        issues = list(missing)
         if why == 'permission':
-            issues.append('USB access denied ([Errno 13]): close other Line 6 apps or run as Administrator')
+            issues.append('USB link is busy or blocked — close Line 6 Updater / HX Edit and try again.')
         elif why == 'unsupported':
-            issues.append('Firmware/build mismatch (fm_ptr): ensure .live.json matches the flashed firmware')
+            issues.append('Firmware mismatch — make sure your .live.json matches the firmware flashed on your Helix Floor.')
         if repaired and not issues:
-            msg = 'Diagnostics OK — ' + ', '.join(repaired) + '.'
+            msg = 'Everything is ready (' + ', '.join(repaired) + ').'
         elif not issues:
-            msg = 'Diagnostics OK — tools, HX Edit 3.82 and .live.json are ready.'
+            msg = 'Everything is ready — Floor tools, USB, HX Edit 3.82 and .live.json are OK.'
         else:
-            prefix = ('Repaired (' + ', '.join(repaired) + ') · ') if repaired else ''
-            msg = prefix + 'Issues: ' + ' | '.join(issues)
+            prefix = ('Auto-repaired (' + ', '.join(repaired) + ') · ') if repaired else ''
+            msg = prefix + ' | '.join(issues)
         self.base = None
-        self.last_diag = {'ok': not issues, 'repaired': repaired, 'issues': issues, 'message': msg}
+        self.last_diag = {'ok': not issues, 'repaired': repaired, 'issues': issues,
+                          'needsLiveJson': needs_live, 'message': msg}
         self.say(msg)
         return dict(self.last_diag)
 

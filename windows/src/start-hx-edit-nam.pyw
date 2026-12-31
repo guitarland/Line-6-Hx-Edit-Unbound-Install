@@ -740,6 +740,8 @@ if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output 
                     actions.restarted()
                 elif do == 'diagnose':
                     actions.diagnose_and_repair()
+                elif do == 'pickLiveJson':
+                    actions.pick_live_json()
                 floor_refresh()
             def focus_look_save(view=None):
                 view = view or focus                     # the pane that asked (Focus Mode or the Workbench)

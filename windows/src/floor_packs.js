@@ -580,7 +580,12 @@
         if (v.sheet.diag && v.sheet.diag.message) {
           const res = make('div', '');
           res.style.marginTop = '8px';
+          res.style.display = 'flex';
+          res.style.alignItems = 'center';
+          res.style.gap = '10px';
+          res.style.flexWrap = 'wrap';
           res.append(status(v.sheet.diag.ok ? 'ok' : 'wait', v.sheet.diag.message));
+          if (v.sheet.diag.needsLiveJson) res.append(btn({do: 'pickLiveJson', label: 'Select .live.json…'}, true));
           sheet.append(res);
         }
         parts.push(sheet);

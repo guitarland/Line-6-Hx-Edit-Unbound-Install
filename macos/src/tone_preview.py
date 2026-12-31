@@ -1998,6 +1998,10 @@ class TonePreview:
                         floor().diagnose_and_repair()
                         if look_page:
                             show_card()
+                    elif command == 'floorPickLiveJson' and self.library:
+                        floor().pick_live_json()
+                        if look_page:
+                            show_card()
                     elif command in ('level', 'levelOpen') and self.level:
                         try:
                             level_open()
