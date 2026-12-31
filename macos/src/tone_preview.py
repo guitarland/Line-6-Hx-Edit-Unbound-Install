@@ -1457,7 +1457,12 @@ class TonePreview:
             if tools_job is not None:
                 return
             tools = {'running': True, 'text': 'Starting the download'}
-            tools_job = nam_tools.ToolsJob(self.converter, lambda state: browser.actions.put({'tools': state}))
+            try:
+                tools_job = nam_tools.ToolsJob(self.converter, lambda state: browser.actions.put({'tools': state}))
+            except (OSError, RuntimeError) as error:
+                tools = None
+                status(f'Training tools: {error}')
+                return
             status('Downloading the training tools (a few minutes)…', busy=True)
 
         def tools_event(state):

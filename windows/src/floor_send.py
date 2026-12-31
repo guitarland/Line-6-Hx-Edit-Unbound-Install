@@ -1464,8 +1464,13 @@ class FloorActions:
             except (OSError, ValueError, SendError) as error:
                 self.base = {'error': str(error), 'rows': [], 'headline': {'key': 'error', 'message': str(error)}, 'chip': None,
                              'ready': False, 'missing': [], 'pending': False, 'art': art}
-            return dict(self.base, diag=self.last_diag)
-        base = dict(self.base, art=art, diag=self.last_diag)
+            out = dict(self.base)
+            if self.last_diag is not None:
+                out['diag'] = self.last_diag
+            return out
+        base = dict(self.base, art=art)
+        if self.last_diag is not None:
+            base['diag'] = self.last_diag
         if art and base.get('rows'):                 # (only the download's row moves between full readings)
             have = pack_state(self.settings)
             base['rows'] = [dict(row, pc=_pc_cell(row['id'][5:], have, art)) if row['id'] in ('real-named', 'real-plain') else
