@@ -23,16 +23,14 @@ import threading
 
 import re
 import subprocess
-import sys
 
 import nam_light
 from floor_firmware import share
 
 CACHE = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'Converted'
 
-# (key, layers, quality, title, detail); quality None: the capture as it is. DSP shares as the picker shows them
-# (floor_firmware.share): the blocks' loads in units of a DSP's 75 (A2 Lite 36, Pedal 7.5, Lite 16 29.5, Lite 14 27.7;
-# nam_catalog) as a share of a DSP, not the units themselves.
+# (key, layers, quality, title, detail); quality None: the capture as it is. DSP shares as the Floor's meter shows them
+# (floor_firmware.share: cost / 75): A2 Lite 3600, Pedal 750, Lite 16 2800, Lite 14 2575.
 MODES = (
     ('original', 23, None, 'As it is · NAM A2 Lite',
      f'Instant. Any capture, full quality. NAM A2 Lite block, about {share(36.0)}% of a DSP.'),
@@ -40,17 +38,11 @@ MODES = (
      'About 25 seconds. For pedals: overdrive, distortion, fuzz (on 13 TONE3000 pedals 0.4-6% error, a fuzz 6%). '
      f'NAM Pedal block, about {share(7.5)}% of a DSP. Not for captures with an amp and a cabinet.'),
     ('16-quick', 16, 'quick', '16 layers · fast · NAM Lite 16',
-     f'About 2 minutes. Close to the original (Benson Preamp: 0.54% error). NAM Lite 16 block, about {share(29.5)}%.'),
+     f'About 2 minutes. Close to the original (Benson Preamp: 0.54% error). NAM Lite 16 block, about {share(28.0)}%.'),
     ('16-standard', 16, 'standard', '16 layers · best · NAM Lite 16',
-     f'About 6 minutes. As good as the original (0.36% error). NAM Lite 16 block, about {share(29.5)}%.'),
+     f'About 6 minutes. As good as the original (0.36% error). NAM Lite 16 block, about {share(28.0)}%.'),
     ('14-standard', 14, 'standard', '14 layers · best · NAM Lite 14',
-     f'About 5 minutes. Slightly below the original (0.60% error). NAM Lite 14 block, about {share(27.7)}%.'),
-)
-A2_MODES = (
-    ('a2-quick', 23, 'quick', 'NAM A2 Lite · quick',
-     'Distil a full NAM to the 23-layer NAM A2 Lite block. About 2 minutes; CPU speed varies.'),
-    ('a2-standard', 23, 'standard', 'NAM A2 Lite · best quality',
-     'Distil a full NAM to the 23-layer NAM A2 Lite block. About 6 minutes; CPU speed varies.'),
+     f'About 5 minutes. Slightly below the original (0.60% error). NAM Lite 14 block, about {share(25.75)}%.'),
 )
 BUTTON_BASE = 1000
 IR_NAME_LIMIT = 31
@@ -148,18 +140,6 @@ def modes(pedal):
     return [m for m in MODES if pedal or m[0] != 'pedal']
 
 
-def contains_a2_lite(path, tools_directory):
-    sharc = str(Path(tools_directory) / 'sharc')
-    if sharc not in sys.path:
-        sys.path.insert(0, sharc)
-    import nam_pack
-    try:
-        weights, channels = nam_pack.load(str(path), channels=3)
-    except (OSError, ValueError, SystemExit):
-        return False
-    return channels == 3 and len(weights) == 1871
-
-
 def default_mode(gear, pedal):
     """The chooser's default for a capture of this TONE3000 gear type: the pedal model for a pedal (when the
     firmware has NAM Pedal), the capture as it is for anything else."""
@@ -194,14 +174,6 @@ def choose_mode(names, owner=0, pedal=False, default='original', window='HX Edit
                f'{shown}\n\nA lighter copy is trained against the capture\'s own bigger model, '
                'so it needs a TONE3000 A2 file or another full-size capture.',
                [(k, t, d) for k, _, _, t, d in modes(pedal)], default, owner)
-
-
-def choose_a2_mode(names, owner=0, window='HX Edit Unbound Import'):
-    shown = ', '.join(names[:3]) + (f' and {len(names) - 3} more' if len(names) > 3 else '')
-    return ask(window, 'Convert full NAM captures to NAM A2 Lite?',
-               f'{shown}\n\nChoose a quick or standard local training pass. Each file is distilled to a '
-               '23-layer model for the original Floor NAM A2 Lite block.',
-               [(key, title, detail) for key, _, _, title, detail in A2_MODES], 'a2-quick', owner)
 
 
 # The firmware on the unit, asked when HX Edit Unbound starts: which NAM blocks HX Edit's catalog has and which
@@ -249,7 +221,7 @@ def choose_firmware(current='plain'):
 
 def light_name(source, layers):
     """A trained copy's file name: '<name> L16.nam', or for a pedal model '<name> PED.wav' (IR names fit 31)."""
-    suffix = ' A2' if layers == 23 else f' L{layers}' if layers else ' PED'
+    suffix = f' L{layers}' if layers else ' PED'
     from nam_convert import keep_end
     return keep_end(source.stem, IR_NAME_LIMIT - len(suffix)) + suffix + ('.nam' if layers else '.wav')
 
@@ -296,7 +268,7 @@ def train(captures, key, workspace, refine, owner=0, **options):
     kept there. The copies carry light_name, so HX Edit imports them under the usual IR name."""
     # ponytail: no eviction (a pedal .wav ~8 KB, a lighter .nam ~0.3 MB); a new converter does not
     # invalidate it either: delete the Converted folder after upgrading nam_pedal / nam_refine.
-    layers = next(m[1] for m in (*MODES, *A2_MODES) if m[0] == key)
+    layers = next(m[1] for m in MODES if m[0] == key)
     captures = [Path(c) for c in captures]
     stored = [CACHE / key / (sha256(c.read_bytes()).hexdigest()[:32] + ('.nam' if layers else '.wav'))
               for c in captures]
@@ -328,7 +300,7 @@ def train(captures, key, workspace, refine, owner=0, **options):
 def _train(captures, key, workspace, refine, owner=0, *, job=nam_light.LightJob, show=True):
     """The captures trained for MODES[key], as new paths in the workspace (the same order): .nam copies,
     or for 'pedal' pedal model .wav files. None when cancelled; RuntimeError when training fails."""
-    _, layers, quality, title, _ = next(m for m in (*MODES, *A2_MODES) if m[0] == key)
+    _, layers, quality, title, _ = next(m for m in MODES if m[0] == key)
     if key == 'pedal':                      # the pedal converter sits next to nam_refine.py
         refine, steps = Path(refine).with_name('nam_pedal.py'), 400
         job = PedalJob if job is nam_light.LightJob else job

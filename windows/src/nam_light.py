@@ -23,8 +23,8 @@ from threading import Thread
 LAYERS = {23: '~48%', 20: '~44%', 16: '~39%', 14: '~37%'}
 STEPS = {'quick': 800, 'standard': 3000, 'deep': 10000}
 MISSING = ('Training a lighter capture needs Python with torch and neural-amp-modeler. Create '
-           'helix-lt-nam\\.venv as its README describes, choose the optional NAM training engine in Setup, '
-           'or set HX_EDIT_NAM_TRAIN_PYTHON to a python.exe that has them, then try again.')
+           'helix-lt-nam\\.venv as its README describes (NAM Studio), or set HX_EDIT_NAM_TRAIN_PYTHON '
+           'to a python.exe that has them, then try again.')
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 
 STEP = re.compile(r'step (\d+)/(\d+): held-out ESR ([\d.]+) \(best ([\d.]+)\)')
@@ -35,11 +35,7 @@ DONE = re.compile(r'error against the teacher (?:([\d.]+)%[^>]*-> )?([\d.]+)%')
 def python_candidates(refine):
     checkout = Path(refine).resolve().parent.parent
     import nam_tools
-    trainer = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'NAMPlugin' / 'Trainer'
-    trainer_pythons = sorted(trainer.glob('py*/python.exe'), reverse=True)
-    training_venv = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'Training' / 'Scripts' / 'python.exe'
-    names = [os.environ.get('HX_EDIT_NAM_TRAIN_PYTHON', ''), nam_tools.venv_python(), *trainer_pythons,
-             training_venv,
+    names = [os.environ.get('HX_EDIT_NAM_TRAIN_PYTHON', ''), nam_tools.venv_python(),
              checkout / '.venv' / 'Scripts' / 'python.exe', checkout / '.venv' / 'bin' / 'python', sys.executable]
     return [str(name) for name in names if name and Path(name).is_file()]
 
@@ -103,12 +99,9 @@ class LightJob:
                 raise RuntimeError(MISSING)
             if self.cancelled:
                 raise RuntimeError('Cancelled.')
-            command = [python, '-u', '-B', '-X', 'utf8', str(self.refine), str(self.capture), '-o', str(self.output)]
-            if self.layers != 23:
-                command.extend(['--layers', str(self.layers)])
-            command.extend(['--steps', str(self.steps)])
             self.process = subprocess.Popen(
-                command,
+                [python, '-u', '-B', '-X', 'utf8', str(self.refine), str(self.capture), '-o', str(self.output),
+                 '--layers', str(self.layers), '--steps', str(self.steps)],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace',
                 creationflags=NO_WINDOW)
             with self.process.stdout as output:

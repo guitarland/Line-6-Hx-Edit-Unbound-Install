@@ -35,6 +35,17 @@ function installTargetBinding(options = {}) {
   const writeValue = method(0x5178c0, 'int', ['int', 'pointer', 'pointer', 'pointer', 'uint']);
   const sliderValue = method(0x23cb50, 'pointer', ['pointer']);
   const engines = new Set(options.supportedEngines || ['HD2_AmpNAMLite']);
+  // A Floor whose capture store holds its NAM Lite captures (options.liteStore, the Floor's own 0x4f answer): a NAM
+  // block's Model is then a store number, 1 to 128 (128 is a store number like any other there). A store that takes
+  // Pedal captures without the Lite kind (options.pedalStore): the NAM Pedal block's only; its Lite blocks keep User IR
+  // slots. An IR block's slot, and every other NAM block, stays 1 to 127 (128: the preview slot).
+  const liteStore = options.liteStore === true, pedalStore = options.pedalStore === true;
+  // The NAM A2 Full (a store build with the Full): its Model knob is the capture store's number, 1 to 128 (the Workbench's
+  // Captures drawer adds it with its Model as one undo step, addCapture)
+  const FULL_MODEL = 'HD2_AmpNAMA2Full';
+  const storeModel = symbol => symbol === FULL_MODEL || (liteStore ? engines.has(symbol) : pedalStore && symbol === 'HD2_AmpNAMPedal');
+  const lastSlot = symbol => (storeModel(symbol) ? 128 : 127);
+  const anyLast = liteStore || pedalStore ? 128 : 127;    // (before the block's model is read)
   const bindings = new WeakMap();
   function fail(reason) { throw new Error(`NAM target binding: ${reason}`); }
   function emptyVariant() {
@@ -76,6 +87,43 @@ function installTargetBinding(options = {}) {
     if (type === 11) return { type, value: value.add(8).readU8() !== 0 };   // a switch (@enabled, Polarity, …)
     fail(`unsupported native parameter type ${type}`);
   }
+  // A step of ours (+0xd4 .. +0xd8) stays the one record of its change. The Floor answers a new block type with "its
+  // number is now N"; HX Edit's thread for the Floor's messages takes that as a change made on the Floor and files a
+  // whole-preset record of its own (0x514aa0: kind 11), which replaces the open one. When that came between our type
+  // write and our number write (a race of about a millisecond, seen on a Floor 2026-12-24), Undo sent back the preset
+  // with the type already changed: A2 Lite to Lite 14 stayed Lite 14, A2 Lite to Lite 16 came back as Lite 16 on the
+  // type's first number. So HX Edit files no such record while a step of ours is open; the change itself is taken in
+  // as ever, and a change made on the Floor at any other time is recorded as before. Without the hook (other bytes, or
+  // refused) the steps work as they did.
+  let stepsOpen = 0, recordsHeld = 0, recordHook = null;
+  function holdFloorRecords() {
+    const place = base.add(0x514aa0), bytes = Array.from(new Uint8Array(place.readByteArray(8)), b => b.toString(16).padStart(2, '0')).join('');
+    if (bytes !== '558bec6aff68e52a') fail('unexpected floor-change record entry');
+    const record = new NativeFunction(place, 'void', ['pointer'], 'thiscall');
+    recordHook = new NativeCallback(editor => {
+      if (stepsOpen > 0) { recordsHeld++; return; }
+      record(editor);
+    }, 'void', ['pointer'], 'thiscall');
+    Interceptor.replace(place, recordHook);
+  }
+  try { holdFloorRecords(); } catch (error) {
+    recordHook = null;
+    if (typeof send === 'function') send({type: 'toneTrace', reason: 'target-binding', stage: 'floor-records-not-held', error: String(error.message)});
+  }
+  const floorRecordsHeld = () => recordsHeld;      // (how many were held back so far: the swap's trace line)
+  const stepOpens = open => (...args) => {
+    stepsOpen++;
+    try { return open(...args); } catch (error) { stepsOpen--; throw error; }
+  };
+  const stepCloses = close => (...args) => {
+    try { return close(...args); } finally { stepsOpen--; }
+  };
+  // A whole number as HX Edit keeps one in a block: 4 or 5, a float (8), and 6 or 7 (64 bits) once a snapshot change
+  // brought it (a NAM block's Index: seen on a Floor 2026-12-23, "unexpected slot value (type 7)" in the middle of a
+  // version switch, which left the new type without its amps). The kind to write one back with: the stored one, for a
+  // 64-bit one the plain whole number HX Edit's own slider writes (4).
+  const slotKind = read => [4, 5, 8].includes(read.type) || ([6, 7].includes(read.type) && Number.isInteger(read.value));
+  const writeKind = type => type === 6 || type === 7 ? 4 : type;
   function editorReady(editor) {
     if (editor.isNull() || !editor.readPointer().equals(base.add(0x963dfc))) return false;
     const table = editor.readPointer();
@@ -195,7 +243,7 @@ function installTargetBinding(options = {}) {
       const model = parameter(state, '@model');
       if (model.type !== 10 || !engines.has(model.value)) return null;
       const value = parameter(state, 'Index');
-      return [4, 5, 8].includes(value.type) && Number.isInteger(value.value) && value.value >= 1 && value.value <= 128 ?
+      return slotKind(value) && Number.isInteger(value.value) && value.value >= 1 && value.value <= 128 ?
         value.value : null;
     } catch (_) { return null; }
   }
@@ -210,10 +258,42 @@ function installTargetBinding(options = {}) {
       let index = null;
       try {                                    // a block with no Index (most models) still has a model
         const value = parameter(state, 'Index');
-        if ([4, 5, 8].includes(value.type) && Number.isInteger(value.value)) index = value.value;
+        if (slotKind(value) && Number.isInteger(value.value)) index = value.value;
       } catch (_) { index = null; }
       return {model: model.value, index};
     } catch (_) { return null; }
+  }
+  // The NAM A2 Full's rules for the routes that change HX Edit's selected block here, not through the pages' driver
+  // (the NAM sidebar and library window's Use, Load and drops, TONE3000's Put on block, the capture drags onto the
+  // chain): focus_view.FocusView._full_refused, the same rules and the same words. Read-only: the chain as the edit
+  // buffer has it now (peekModel). Only on a build with the NAM Full (options.fullBlock); null on every other build.
+  // at: {dsp: the path the block is on (or a new one goes on), block: its name (null: a new block), to: the path it
+  // goes to (default dsp), becomes: the model it is changed to (null: it keeps its own), remove}. The words, or null.
+  // (targetBinding.dropEngine, the Floor's own engine leaving HX Edit's buffer, is not a request and is not checked.)
+  const fullBlock = options.fullBlock === true, FULL_ENGINE = 'HD2_AmpNAMEngine';
+  const FULL_WORDS = {
+    lock: 'Used by the NAM Full’s engine: nothing else goes on path 2 while the NAM A2 Full is on path 1.',
+    engine: 'The NAM Full’s engine comes and goes with the NAM A2 Full on path 1: it cannot be changed, moved or removed on its own.',
+    left: 'This is the NAM Full engine. Use “Remove the unused engine” to remove it.',
+    place: 'A NAM A2 Full goes only on path 1, with path 2 empty and no other NAM A2 Full in the preset.',
+  };
+  function fullRefusal(editor, at) {
+    if (!fullBlock || !at || ![0, 1].includes(at.dsp)) return null;
+    const chain = [];
+    for (const dsp of [0, 1]) {
+      for (let k = 0; k < 32; k++) {
+        const seen = peekModel(editor, dsp, 'block' + k);
+        if (seen && typeof seen.model === 'string') chain.push({dsp, name: 'block' + k, model: seen.model});
+      }
+    }
+    const own = at.block ? chain.find(b => b.dsp === at.dsp && b.name === at.block) || null : null;
+    const to = [0, 1].includes(at.to) ? at.to : at.dsp, locked = chain.some(b => b.dsp === 0 && b.model === FULL_MODEL);
+    if (own && own.model === FULL_ENGINE && (!at.remove || locked)) return locked ? FULL_WORDS.engine : FULL_WORDS.left;
+    if (to === 1 && !at.remove && locked) return FULL_WORDS.lock;
+    const others = chain.filter(b => b !== own);
+    if (at.becomes === FULL_MODEL && !(own && own.model === FULL_MODEL) && (to !== 0 || others.some(b => b.model === FULL_MODEL)
+        || others.some(b => b.dsp === 1 && b.model !== FULL_ENGINE))) return FULL_WORDS.place;
+    return null;
   }
   // Focus Mode: any value of a block, an input, an output, the split or the join, read from the edit
   // buffer by its name in HX Edit's model definitions ("Drive", "@enabled", "@model", …). Read-only.
@@ -321,10 +401,10 @@ function installTargetBinding(options = {}) {
   function storedType(editor, dsp, blockName, key, value) {
     // The stored value's own type, when the value fits it (a switch for a switch, a number for a number).
     const current = parameter({editor, dsp, blockName}, key);
-    if (current.type === 11 ? typeof value !== 'boolean' : !([4, 5, 8].includes(current.type) && Number.isFinite(value))) {
+    if (current.type === 11 ? typeof value !== 'boolean' : !(slotKind(current) && Number.isFinite(value) && (writeKind(current.type) === current.type || Number.isInteger(value)))) {
       fail('value does not fit the stored type');
     }
-    return current.type;
+    return writeKind(current.type);
   }
   function writeTyped(editor, dsp, blockName, key, type, value, flags) {
     let block = null, name = null;
@@ -365,8 +445,8 @@ function installTargetBinding(options = {}) {
     if (keys.length > 32 || keys.some(key => !keyPattern.test(key) || fixedKeys.has(key) || key === 'Index')) fail('unsupported values write');
     if (!keys.length) return [];
     const types = Object.fromEntries(keys.map(key => [key, storedType(editor, dsp, blockName, key, values[key])]));
-    const open = new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall');
-    const close = new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall');
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
     let result = 0;
     open(editor, 0x80000000);
     try {
@@ -411,24 +491,126 @@ function installTargetBinding(options = {}) {
     if (after.type !== 10 || after.value !== name) fail('the snapshot kept its old name');
     return true;
   }
+  // A short pause on this thread (Frida's Thread.sleep; none outside HX Edit)
+  function settle(ms) { if (typeof Thread !== 'undefined' && Thread.sleep) Thread.sleep(ms / 1000); }
+  // The last fresh block's Index that read right only the second time (setIndex), for the caller's trace (lastReread)
+  let indexReread = null;
+  function lastReread() { const found = indexReread; indexReread = null; return found; }
+  function markChanged(editor) {
+    // Look sync (docs/LIVE_LOOK.md section 11, settings.json "lookMarksPreset", on unless false): a look change alone
+    // leaves the preset unchanged in HX Edit, whose Undo follows its undo history. Its Save does not: isChanged below
+    // (live 2026-12-10: undo position 0 greyed, 1 after a knob nudge lit, Ctrl+Z back to 0 greyed again). One EMPTY
+    // undo step: HX Edit's own undo open (+0xd4, 0x4ffa80, as setValues uses it: with the top bit it puts a group
+    // record in the undo buffer, 0x291700) and close (+0xd8, 0x5044b0) with nothing written between. The close's
+    // commit (0x291dc0) keeps a group even when it holds nothing (it drops only a single write that changed nothing, as
+    // a same-value write was: 2026-12-10 undo [0, 0]), so HX Edit's undo position moves on by one. No value is written,
+    // so nothing reaches the Floor's edit buffer (live 2026-12-10). Its Undo or Redo, though, sends the whole preset
+    // to the Floor (clearUndo). Returns the undo position before and after.
+    if (!editorReady(editor)) fail('no editor');
+    const at = () => { try { return editor.add(0x294).readS32(); } catch (_) { return null; } };
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
+    const before = at();
+    open(editor, 0x80000000);
+    close(editor, 0);
+    return [before, at()];
+  }
+  // HX Edit's own "changed" state of the loaded preset (static study of HX Edit.exe 3.82, 2026-12-28): one byte of its
+  // edit buffer, not the undo position. Its menu command sender (0x35d890) drops Save Preset without a word while the
+  // editor answers "not changed" here (vtable +0x5c, 0x511c80), and its yellow dot asks the same. An edit, or the Floor's
+  // word that its edit buffer is changed, sets it; a save the Floor took, or a load, clears it; an Undo of a whole-preset
+  // step puts back what it was at that step. null: not readable.
+  function isChanged(editor) {
+    if (!editorReady(editor)) return null;
+    const ask = new NativeFunction(editorEntry(editor, 0x5c, 0x511c80, 'changed'), 'uint', ['pointer'], 'thiscall');
+    return (ask(editor) & 0xff) !== 0;                      // (the answer is a byte; the rest of the register is anything)
+  }
+  function setChanged(editor) {
+    // The same state set, by HX Edit's own setter (vtable +0x60, 0x517880: the byte under its lock and nothing else): no
+    // undo step, no value, nothing sent. For a change only the Floor's edit buffer holds (the metronome tile,
+    // docs/FLOOR-SETTINGS.md). Returns what HX Edit then answers.
+    if (!editorReady(editor)) fail('no editor');
+    new NativeFunction(editorEntry(editor, 0x60, 0x517880, 'set-changed'), 'void', ['pointer', 'int'], 'thiscall')(editor, 1);
+    return isChanged(editor);
+  }
+  function clearUndo(editor) {
+    // Look sync (docs/LIVE_LOOK.md section 11, "lookMarksPreset"): takes the look mark back WITHOUT HX Edit's Undo. An
+    // Undo or Redo of the mark's empty step makes HX Edit send the whole preset to the Floor's edit buffer (live
+    // 2026-12-10: 33-38 frames, 16 of them full-size, at each; a knob step's Undo sent one 39-byte frame), which then
+    // shows it changed. HX Edit's own undo clear (0x291b20 on its undo buffer, editor+0x270, as a preset load calls
+    // it: 0x50255d, 0x50449b) empties the records and keeps the position; it sends nothing to the Floor and posts the
+    // undo buffer's change, as the mark's close did. It forgets EVERY step, so the caller uses it only when the mark
+    // is the whole history (focusLookClear).
+    if (!editorReady(editor)) fail('no editor');
+    const buffer = editor.add(0x270);
+    if (!buffer.readPointer().equals(base.add(0x8fa0a4))) fail('not HX Edit\'s undo buffer');
+    const entry = base.add(0x291b20);
+    const head = Array.from(new Uint8Array(entry.readByteArray(5)), b => b.toString(16).padStart(2, '0')).join('');
+    if (head !== '558bec6aff') fail('undo clear not found');
+    new NativeFunction(entry, 'void', ['pointer'], 'thiscall')(buffer);
+    return true;
+  }
+  // The Workbench's colour list on a snapshot's button: the snapshot's LED colour in the edit buffer. HX Edit's own
+  // "Set Snapshot Color" (0x26fd3d, static study of HX Edit.exe 3.82, 2026-12-14) writes exactly this value: +0x80
+  // (= +0x7c with flags 0) with dsp -1, "snapshot<n>", "@ledcolor", Variant(5, n): an unsigned whole number, the
+  // place in its colour table (0xe48920: 0 Auto, 1 White ... 10 Pink, 11 Off), the order of HelixControls.json
+  // footswitchLED. Written as renameSnapshot writes a name: the single-change flag (one undo step), then the refresh
+  // flag (HX Edit's own views), and read back. Only a whole number 0..11 that is there now is replaced. Nothing is saved.
+  const SNAPSHOT_COLORS = 12;
+  function setSnapshotColor(editor, index, color) {
+    if (!editorReady(editor) || !Number.isInteger(index) || index < 0 || index > 7 || !Number.isInteger(color) ||
+        color < 0 || color >= SNAPSHOT_COLORS) fail('unsupported snapshot colour');
+    const group = 'snapshot' + index;
+    const before = parameter({editor, dsp: -1, blockName: group}, '@ledcolor');
+    // (HX Edit's own menu reads any whole-number kind there: 1, 4, 5, 6, 7; a float, a text or a switch is not one)
+    if (![1, 4, 5, 6, 7].includes(before.type) || !Number.isInteger(before.value) || before.value < 0 || before.value >= SNAPSHOT_COLORS) {
+      fail('unexpected snapshot colour');
+    }
+    if (before.value === color) return true;
+    for (const flags of [WRITE_FLAGS.single, WRITE_FLAGS.refresh]) {
+      let groupName = null, keyName = null;
+      const variant = emptyVariant();
+      try {
+        groupName = string(group); keyName = string('@ledcolor');
+        variant.writeU32(5); variant.add(8).writeU32(color);
+        const result = writeValue(editor, -1, groupName, keyName, variant, flags);
+        if (result < 0) fail(`HX Edit refused the snapshot's colour (${result})`);
+      } finally {
+        destroyVariant(variant);
+        if (keyName) destroyVariant(keyName);
+        if (groupName) destroyVariant(groupName);
+      }
+    }
+    const after = parameter({editor, dsp: -1, blockName: group}, '@ledcolor');
+    if (![1, 4, 5, 6, 7].includes(after.type) || after.value !== color) fail('the snapshot kept its old colour');
+    return true;
+  }
   // HX Edit's IR blocks (IR 1024, IR 2048...): their IR is a slot of the same IR store, the same Index as a NAM block's
   const IR_MODEL = /^HD2_ImpulseResponse\d{3,4}[A-Za-z]*$/;
-  function setIndex(editor, dsp, blockName, slot, flags = 0x80000000) {
+  function setIndex(editor, dsp, blockName, slot, flags = 0x80000000, fresh = false) {
     // A NAM block's capture slot, written as restore() writes it (one undo step), keeping the
     // stored value's own type. Only for a supported NAM engine and a permanent slot. (flags 0: inside an undo step
     // opened by the caller, addCapture)
     if (!editorReady(editor) || ![0, 1].includes(dsp) || !/^block\d{1,2}$/.test(blockName) ||
-        !Number.isInteger(slot) || slot < 1 || slot > 127) fail('unsupported block or slot');
+        !Number.isInteger(slot) || slot < 1 || slot > anyLast) fail('unsupported block or slot');
     const state = {editor, dsp, blockName, parameter: 'Index'};
     const model = parameter(state, '@model');
-    if (model.type !== 10 || !(engines.has(model.value) || IR_MODEL.test(model.value))) fail('not a NAM or IR block');
-    const current = parameter(state, 'Index');
-    if (![4, 5, 8].includes(current.type)) fail('unexpected slot value');
+    if (model.type !== 10 || (!(engines.has(model.value) || IR_MODEL.test(model.value)) && model.value !== FULL_MODEL)) fail('not a NAM or IR block');
+    if (slot > lastSlot(model.value)) fail('unsupported block or slot');
+    // (fresh: a block just added, whose Index once read as another type right after the add: read once more after a
+    // short pause. The type read is in the error, for the trace.)
+    const slotValue = () => { try { return parameter(state, 'Index'); } catch (error) { if (!fresh) throw error; return {error}; } };
+    const said = read => read.error ? String(read.error.message).replace(/^NAM target binding: /, '') : read.type;
+    let current = slotValue(), first = null;
+    if (fresh) indexReread = null;
+    if (fresh && (current.error || ![4, 5, 8].includes(current.type))) { first = current; settle(50); current = slotValue(); }
+    if (current.error || !slotKind(current)) fail(`unexpected slot value (type ${first ? said(first) + ', then ' : ''}${said(current)})`);
+    if (first) indexReread = {block: blockName, first: said(first), then: current.type};
     let block = null, key = null;
     const value = emptyVariant();
     try {
       block = string(blockName); key = string('Index');
-      value.writeU32(current.type);
+      value.writeU32(writeKind(current.type));
       if (current.type === 8) value.add(8).writeFloat(slot); else value.add(8).writeU32(slot);
       const result = writeValue(editor, dsp, block, key, value, flags === 0 ? 0 : 0x80000000);
       if (result < 0) fail(`write was rejected (${result})`);
@@ -471,17 +653,19 @@ function installTargetBinding(options = {}) {
     return !entry(editor, 0).isNull();
   }
   function addCapture(editor, dsp, row, col, symbol, slot) {
-    // A NAM block with its capture (or an IR block with its IR) on an empty cell as ONE undo step: the add (+0xa8) and the slot (Index) inside an
+    // A NAM block with its capture (or an IR block with its IR, or a NAM A2 Full with its Model) on an empty cell as ONE undo step: the add (+0xa8) and the slot (Index) inside an
     // undo step of their own (+0xd4 opens it, +0xd8 closes it with the outcome, as HX Edit's drop between the paths
     // does: moveAcross). Two steps apart, an Undo left a NAM block on IR slot 1 between them (seen 2026-11-23).
     // Returns the new block's name, or null when it could not be found at once (the block is added; the caller sets
     // the slot later, as before).
     if (!editorReady(editor) || ![0, 1].includes(dsp) || ![0, 1].includes(row) || !Number.isInteger(col) || col < 0 || col > 15 ||
-        !(engines.has(symbol) || IR_MODEL.test(symbol)) || !Number.isInteger(slot) || slot < 1 || slot > 127) fail('unsupported cell, engine or slot');
+        (!(engines.has(symbol) || IR_MODEL.test(symbol)) && symbol !== FULL_MODEL) || !Number.isInteger(slot) || slot < 1 || slot > lastSlot(symbol)) fail('unsupported cell, engine or slot');
     const add = new NativeFunction(editorEntry(editor, 0xa8, 0x4ff300, 'add-block'), 'int', ['pointer', 'int', 'pointer', 'pointer', 'uint'], 'thiscall');
-    const open = new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall');
-    const close = new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall');
-    let value = null, made = null, result = -1;
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
+    // (the slot refused after the add: the step is still closed with the add's own result, so it is one undo step and one
+    // Undo removes the block; the error says the block was added)
+    let value = null, made = null, result = -1, unset = null;
     const cell = emptyVariant();
     try {
       value = string(symbol);
@@ -492,12 +676,14 @@ function installTargetBinding(options = {}) {
         result = add(editor, dsp, value, cell, 0);
         if (result >= 0) {
           made = blockCells(editor, dsp).find(b => !before.includes(b.name) && b.path === row && b.position === col) || null;
-          if (made) setIndex(editor, dsp, made.name, slot, 0);
+          if (made) { try { setIndex(editor, dsp, made.name, slot, 0, true); } catch (error) { unset = error; } }
         }
       } finally {
         close(editor, result);
       }
       if (result < 0) fail(`adding the block was rejected (${result})`);
+      if (unset) fail(`the block was added but its ${IR_MODEL.test(symbol) ? 'IR' : 'capture'} could not be set ` +
+                      `(${String(unset.message).replace(/^NAM target binding: /, '')})`);
     } finally {
       if (value) destroyVariant(value);
     }
@@ -508,18 +694,23 @@ function installTargetBinding(options = {}) {
   // gets a block through vtbl+0xa8 = 0x4ff300(dsp, &Variant(symbol), &Variant{5, (row<<16)|col},
   // flags). One undo step each, and HX Edit fills the defaults itself: far quicker than pasting a
   // favorite. Symbols only of HX Edit's models.
+  // An Amp+Cab row is the amp's own symbol with one more flag: HX Edit's picker adds 0x100 for a side of Amp+Cab with
+  // the legacy cabs and 0x200 for one with the current cabs (sides 11 / 12, 0x3c76c0; 0x21a6c8-0x21a6dc), on the same
+  // two writes. withCab asks for the current cabs, as its Guitar and Bass sides do.
+  const AMP_CAB_FLAG = 0x200;
   const symbolPattern = /^[A-Za-z0-9_]{3,64}$/;
   // (the split's own type is its model too, as HX Edit's panel offers it: Split Y, A/B, Crossover, Dynamic)
   const SPLIT_MODELS = ['HD2_AppDSPFlowSplitY', 'HD2_AppDSPFlowSplitAB', 'HD2_AppDSPFlowSplitXOver', 'HD2_AppDSPFlowSplitDyn'];
-  function setModel(editor, dsp, blockName, symbol) {
+  function setModel(editor, dsp, blockName, symbol, withCab = false) {
     const split = blockName === 'split' && SPLIT_MODELS.includes(symbol);
-    if (!editorReady(editor) || ![0, 1].includes(dsp) || !(split || /^block\d{1,2}$/.test(blockName)) || !symbolPattern.test(symbol)) {
+    if (!editorReady(editor) || ![0, 1].includes(dsp) || !(split || /^block\d{1,2}$/.test(blockName)) || !symbolPattern.test(symbol) ||
+        (withCab && split)) {
       fail('unsupported block or model');
     }
     let block = null, key = null, value = null;
     try {
       block = string(blockName); key = string('@model'); value = string(symbol);
-      const result = writeValue(editor, dsp, block, key, value, 0x80000000);
+      const result = writeValue(editor, dsp, block, key, value, (0x80000000 | (withCab ? AMP_CAB_FLAG : 0)) >>> 0);
       if (result < 0) fail(`model change was rejected (${result})`);
     } finally {
       if (value) destroyVariant(value);
@@ -528,7 +719,54 @@ function installTargetBinding(options = {}) {
     }
     return true;
   }
-  function addModel(editor, dsp, row, col, symbol) {
+  function setModelCapture(editor, dsp, blockName, symbol, slot, keep = null) {
+    // A block of the chain to another NAM engine with its capture as ONE undo step: the model (@model) and then the
+    // slot (Index) inside an undo step of their own (+0xd4 opens it, +0xd8 closes it with the outcome, the writes
+    // inside with flags 0: as addCapture). Two steps apart (setModel, then setIndex), the first Undo left the block on
+    // the new engine and IR slot 1 (seen 2026-12-06). The slot after the model: a new model gets HX Edit's defaults.
+    // keep (the Workbench's Version row, docs/AMP-SEND.md): the block's own values before the switch ({key: number |
+    // boolean}, its knobs, bypass and Polarity, never a model, a place or the slot); each one the new model has too, of
+    // the same kind, whose default differs, is written back inside the same undo step (flags 0, as setValues writes
+    // its own step), then once more with the refresh flag alone for HX Edit's own views. Returns the keys written back
+    // (true without keep). The NAM A2 Full too (its number is its Index as well, setIndex): a Version switch only.
+    if (!editorReady(editor) || ![0, 1].includes(dsp) || !/^block\d{1,2}$/.test(blockName) || !(engines.has(symbol) || (keep && symbol === FULL_MODEL)) ||
+        !Number.isInteger(slot) || slot < 1 || slot > lastSlot(symbol)) fail('unsupported block, engine or slot');
+    const kept = keep && typeof keep === 'object' ? Object.keys(keep).filter(k => keyPattern.test(k) && !fixedKeys.has(k) && k !== 'Index').slice(0, 32) : [];
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
+    let block = null, key = null, value = null, result = -1;
+    const back = {};
+    try {
+      block = string(blockName); key = string('@model'); value = string(symbol);
+      open(editor, 0x80000000);
+      try {
+        result = writeValue(editor, dsp, block, key, value, 0);
+        // (a slot refused after the model: the step is closed with the model's outcome, so one Undo still puts the
+        // old block back)
+        if (result >= 0) setIndex(editor, dsp, blockName, slot, 0);
+        // (the knobs after the slot, in the same step: what HX Edit gave the new model is read, and only what differs
+        // and fits goes back; a knob that does not is left on the new model's default, never failing the switch)
+        for (const name of result >= 0 ? kept : []) {
+          const was = keep[name];
+          let now;
+          try { now = parameter({editor, dsp, blockName}, name); } catch (_) { continue; }
+          const fits = typeof was === 'boolean' ? now.type === 11 : Number.isFinite(was) && slotKind(now) && (writeKind(now.type) === now.type || Number.isInteger(was));
+          if (!fits || now.value === was) continue;
+          if (writeTyped(editor, dsp, blockName, name, writeKind(now.type), was, 0) >= 0) back[name] = writeKind(now.type);
+        }
+      } finally {
+        close(editor, result);
+      }
+      if (result < 0) fail(`model change was rejected (${result})`);
+    } finally {
+      if (value) destroyVariant(value);
+      if (key) destroyVariant(key);
+      if (block) destroyVariant(block);
+    }
+    for (const name of Object.keys(back)) { try { writeTyped(editor, dsp, blockName, name, back[name], keep[name], WRITE_FLAGS.refresh); } catch (_) { /* its views only */ } }
+    return keep ? Object.keys(back) : true;
+  }
+  function addModel(editor, dsp, row, col, symbol, withCab = false) {
     if (!editorReady(editor) || ![0, 1].includes(dsp) || ![0, 1].includes(row) || !Number.isInteger(col) ||
         col < 0 || col > 15 || !symbolPattern.test(symbol)) fail('unsupported cell or model');
     const entry = editor.readPointer().add(0xa8).readPointer();
@@ -539,12 +777,77 @@ function installTargetBinding(options = {}) {
     try {
       value = string(symbol);
       cell.writeU32(5); cell.add(8).writeU32(((row << 16) | col) >>> 0);
-      const result = add(editor, dsp, value, cell, 0x80000000);
+      const result = add(editor, dsp, value, cell, (0x80000000 | (withCab ? AMP_CAB_FLAG : 0)) >>> 0);
       if (result < 0) fail(`adding the block was rejected (${result})`);
     } finally {
       if (value) destroyVariant(value);
     }
     return true;
+  }
+  // A block put BETWEEN two blocks of a path, as HX Edit's own drop inserts one (0x412560) but as ONE undo step and
+  // with its capture: the blocks after the place move as HX Edit itself moves them for that drop (moves: the list its
+  // drop works out, 0x263fa0, in its order, each through +0xa0 with flags 0 as 0x412932 does), then the new block is
+  // added on the place (+0xa8 with flags 0) and, for a capture, given its slot (Index), all inside one undo step (+0xd4
+  // opens it, +0xd8 closes it with the outcome: as the drop and addCapture do). HX Edit's own insert pasted a favorite
+  // or an IR instead: seconds, and for a capture two more steps after it (a plain IR, then the NAM block, then the slot).
+  // Nothing is changed and null is returned when the moves and the place do not add up against the edit buffer as it
+  // is (a block not found, a place taken): the caller then leaves the drop to HX Edit. Else the new block's name ('' when
+  // it could not be found at once).
+  function insertBlock(editor, dsp, moves, row, col, symbol, slot = null) {
+    const capture = slot !== null;
+    if (!editorReady(editor) || ![0, 1].includes(dsp) || ![0, 1].includes(row) || !Number.isInteger(col) || col < 0 || col > 15 ||
+        !Array.isArray(moves) || moves.length > 16 || !symbolPattern.test(symbol) ||
+        (capture && (!(engines.has(symbol) || IR_MODEL.test(symbol)) || !Number.isInteger(slot) || slot < 1 || slot > 127))) {
+      fail('unsupported insert');
+    }
+    const at = new Map(blockCells(editor, dsp).map(b => [b.name, {path: b.path, position: b.position}]));
+    const taken = (path, position, except) => [...at].some(([name, c]) => name !== except && c.path === path && c.position === position);
+    for (const move of moves) {
+      if (!move || !/^block\d{1,2}$/.test(move.name) || !at.has(move.name) || ![0, 1].includes(move.row) ||
+          !Number.isInteger(move.col) || move.col < 0 || move.col > 15 || taken(move.row, move.col, move.name)) return null;
+      at.set(move.name, {path: move.row, position: move.col});
+    }
+    if (taken(row, col)) return null;
+    const move = new NativeFunction(editorEntry(editor, 0xa0, 0x5123c0, 'move-block'), 'int', ['pointer', 'int', 'pointer', 'pointer', 'uint'], 'thiscall');
+    const add = new NativeFunction(editorEntry(editor, 0xa8, 0x4ff300, 'add-block'), 'int', ['pointer', 'int', 'pointer', 'pointer', 'uint'], 'thiscall');
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
+    const before = [...at.keys()];
+    let made = null, result = 0;
+    open(editor, 0x80000000);
+    try {
+      for (const step of moves) {
+        let name = null;
+        const cell = emptyVariant();
+        try {
+          name = string(step.name);
+          cell.writeU32(5); cell.add(8).writeU32(((step.row << 16) | step.col) >>> 0);
+          result = move(editor, dsp, name, cell, 0);
+        } finally {
+          if (name) destroyVariant(name);
+        }
+        if (result < 0) break;
+      }
+      if (result >= 0) {
+        let value = null;
+        const cell = emptyVariant();
+        try {
+          value = string(symbol);
+          cell.writeU32(5); cell.add(8).writeU32(((row << 16) | col) >>> 0);
+          result = add(editor, dsp, value, cell, 0);
+        } finally {
+          if (value) destroyVariant(value);
+        }
+        if (result >= 0) {
+          made = blockCells(editor, dsp).find(b => !before.includes(b.name) && b.path === row && b.position === col) || null;
+          if (made && capture) setIndex(editor, dsp, made.name, slot, 0);
+        }
+      }
+    } finally {
+      close(editor, result);
+    }
+    if (result < 0) fail(`the insert was rejected (${result})`);
+    return made ? made.name : '';
   }
   // The Workbench: a block removed or moved as HX Edit itself does it, through the edit buffer's own entries beside
   // add (research/modern-ui/STAGE2-FINDINGS.md, read from HX Edit.exe 3.82 on disk). Remove is vtbl+0xb0 = 0x514bc0
@@ -565,6 +868,23 @@ function installTargetBinding(options = {}) {
       name = string(blockName);
       const result = remove(editor, dsp, name, 0x80000000);
       if (result < 0) fail(`removing the block was rejected (${result})`);
+    } finally {
+      if (name) destroyVariant(name);
+    }
+    return true;
+  }
+  function dropEngine(editor, blockName) {
+    // The NAM A2 Full's engine off path 2 in HX Edit's buffer only, once the Full has left path 1: the Floor's route
+    // has already removed it (seen at the unit), HX Edit's buffer keeps it. With flags 0, so it is no undo step of its
+    // own: an Undo that brings the Full back does not bring this engine back from HX Edit (the Floor adds its own).
+    if (!editorReady(editor) || !/^block\d{1,2}$/.test(blockName)) fail('unsupported block');
+    const remove = new NativeFunction(editorEntry(editor, 0xb0, 0x514bc0, 'remove-block'), 'int', ['pointer', 'int', 'pointer', 'uint'], 'thiscall');
+    let name = null;
+    try {
+      if ((peekModel(editor, 1, blockName) || {}).model !== 'HD2_AmpNAMEngine') fail('the block on path 2 is not the NAM Full engine');
+      name = string(blockName);
+      const result = remove(editor, 1, name, 0);
+      if (result < 0) fail(`dropping the engine was rejected (${result})`);
     } finally {
       if (name) destroyVariant(name);
     }
@@ -689,8 +1009,8 @@ function installTargetBinding(options = {}) {
     const canPaste = new NativeFunction(editorEntry(editor, 0xc8, 0x500320, 'can-paste'), 'int', ['pointer', 'int', 'int', 'pointer', 'uint'], 'thiscall');
     const paste = new NativeFunction(editorEntry(editor, 0xc4, 0x513620, 'paste'), 'int', ['pointer', 'int', 'int', 'pointer', 'uint'], 'thiscall');
     const remove = new NativeFunction(editorEntry(editor, 0xb0, 0x514bc0, 'remove-block'), 'int', ['pointer', 'int', 'pointer', 'uint'], 'thiscall');
-    const open = new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall');
-    const close = new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall');
+    const open = stepOpens(new NativeFunction(editorEntry(editor, 0xd4, 0x4ffa80, 'undo-open'), 'int', ['pointer', 'uint'], 'thiscall'));
+    const close = stepCloses(new NativeFunction(editorEntry(editor, 0xd8, 0x5044b0, 'undo-close'), 'int', ['pointer', 'int'], 'thiscall'));
     let name = null;
     const cell = emptyVariant();
     try {
@@ -737,8 +1057,8 @@ function installTargetBinding(options = {}) {
     }
     return true;
   }
-  return { capture, read, restore, release, peekSlot, peekModel, peekValue, peekGlobal, peekTree, writeTree, recallSnapshot, renameSnapshot, setValue, setValues, setIndex, setModel, addModel, addCapture, undo, redo, canRedo, canUndo,
-           removeBlock, moveBlock, moveAcross, moveSplit, selectNode, removeNode, restoreNode };
+  return { capture, read, restore, release, peekSlot, peekModel, peekValue, peekGlobal, peekTree, writeTree, recallSnapshot, renameSnapshot, setSnapshotColor, markChanged, isChanged, setChanged, clearUndo, setValue, setValues, setIndex, setModel, setModelCapture, addModel, addCapture, lastReread, insertBlock, undo, redo, canRedo, canUndo,
+           removeBlock, dropEngine, moveBlock, moveAcross, moveSplit, selectNode, removeNode, restoreNode, fullRefusal, fullBlock, floorRecordsHeld };
 }
 
 if (typeof module !== 'undefined' && module.exports) {

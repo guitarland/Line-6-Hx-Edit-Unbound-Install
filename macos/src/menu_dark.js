@@ -11,11 +11,16 @@
 // panes' colours and the call goes on as WM_NULL, so Windows draws nothing over them; after WM_NCPAINT and
 // WM_NCACTIVATE the light line Windows leaves under the row is painted over. Every other message, every other
 // window, and everything while "dark" is off pass through untouched.
+// Frida does not call a hook while another hook's callback runs on the same thread. So a row that Windows draws because
+// of something our own scripts do inside a callback is not seen here and comes out light, and it stays light until the
+// next redraw (Nick's photo, 2026-12-26; measured on HX Edit: 0 of 1 such draws seen, 1 of 1 outside a callback). So
+// while "dark" is on, an empty spot of the row is looked at every second, and a light row is asked for again (watch).
 // The drop-down menus are Windows' own popups: they follow uxtheme's app mode (ordinals 135 SetPreferredAppMode and
 // 136 FlushMenuThemes, as other dark Win32 apps use them), set to dark with the row and back to the default with it.
 // Where that is not available the drop-downs stay light. Tried on Windows 11 build 10.0.26200 (2026-11-23, trace
 // 20261123-220202-cd3f5079: "popups" true, File's drop-down dark); the ordinals are undocumented and could go in a
 // later Windows: then the drop-downs stay light (GetProcAddress finds nothing, or the call does nothing).
+const MENU_WATCH_MS = 1000, MENU_WATCH_TRIES = 5;   // (a row still light after so many redraws is left as it is)
 const MENU_DARK = Object.freeze({ bar: 0x001b1614, hot: 0x00332925, ink: 0x00d6cdc9, off: 0x006c605a });   // 0x00BBGGRR: the panes' panel, a raised row, ink, faint
 
 function installMenuDark() {
@@ -44,6 +49,7 @@ function installMenuDark() {
   const selectObject = api(gdi, 'SelectObject', 'pointer', ['pointer', 'pointer']);
   const setTextColor = api(gdi, 'SetTextColor', 'uint', ['pointer', 'uint']);
   const setBkMode = api(gdi, 'SetBkMode', 'int', ['pointer', 'int']);
+  const getPixel = api(gdi, 'GetPixel', 'uint', ['pointer', 'int', 'int']);
 
   let window = NULL, dark = false, brushes = null, font = NULL, reported = false;
   // (a drawing that failed falls back to Windows' own, light; it is said once, so a regression shows in the trace
@@ -115,6 +121,34 @@ function installMenuDark() {
       try { drawLine(); } catch (error) { failed('line', error); }
     },
   });
+  // (its own memory: this runs on the script's thread, the drawing above on HX Edit's window thread)
+  const seenRect = Memory.alloc(16), seenBar = Memory.alloc(32);
+  let tries = 0, repaired = 0;
+  function rowLight() {
+    // Whether the row's right end, where no item is, has another colour than ours; null when it cannot be told
+    seenBar.writeU32(32);
+    if (getMenu(window).isNull() || !getMenuBarInfo(window, -3, 0, seenBar) || !getWindowRect(window, seenRect)) return null;
+    const left = seenBar.add(4).readS32(), top = seenBar.add(8).readS32(), right = seenBar.add(12).readS32(), bottom = seenBar.add(16).readS32();
+    if (right - left < 40 || bottom - top < 6) return null;
+    const hdc = getWindowDC(window);
+    if (hdc.isNull()) return null;
+    const colour = getPixel(hdc, right - 12 - seenRect.readS32(), ((top + bottom) >> 1) - seenRect.add(4).readS32());
+    releaseDC(window, hdc);
+    return colour === 0xffffffff ? null : colour !== MENU_DARK.bar;      // CLR_INVALID: nothing there (minimised)
+  }
+  function watch() {
+    if (!dark || window.isNull()) return;
+    try {
+      const light = rowLight();
+      if (light === false) tries = 0;
+      if (light !== true || tries >= MENU_WATCH_TRIES) return;
+      tries += 1;
+      redrawWindow(window, NULL, NULL, 0x0401);
+      if (tries === 1) { repaired += 1; if (repaired <= 20) send({ type: 'menuDark', event: 'row-again', times: repaired }); }
+      else if (tries === MENU_WATCH_TRIES) send({ type: 'menuDark', event: 'row-stays-light' });
+    } catch (error) { failed('watch', error); }
+  }
+  const watching = setInterval(watch, MENU_WATCH_MS);
   function appMode(on) {
     // The drop-downs: uxtheme's app mode, where this Windows has it
     try {
@@ -130,6 +164,7 @@ function installMenuDark() {
     window = Number.isInteger(handle) && handle > 0 && handle <= 0xffffffff ? ptr(handle) : NULL;
     const changed = on !== dark;
     dark = on && !window.isNull();
+    tries = 0;
     let popups = null;
     if (changed) popups = appMode(dark);
     if (!window.isNull()) {
@@ -150,5 +185,5 @@ function installMenuDark() {
   // the window; J4, Nick 2026-11-26 "Darken it too")
   globalThis.menuDarkStart = window => setDark(window.toUInt32(), true, 'start-cover');
   send({ type: 'menuDark', event: 'ready' });
-  return { dispose() { hook.detach(); dark = false; } };
+  return { dispose() { clearInterval(watching); hook.detach(); dark = false; } };
 }

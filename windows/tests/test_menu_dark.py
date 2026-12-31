@@ -35,7 +35,9 @@ globalThis.NULL = new P(0);
 globalThis.ptr = v => new P(v);
 globalThis.Memory = { alloc, allocAnsiString: text => { const p = alloc(64); p.text = text; return p; } };
 const WINDOW = 0x720cee, MENU = 0x98e107b, DC = 0x5555, WINDOW_DC = 0x6666;
-let hasMenu = true, modeCalls = [];
+let hasMenu = true, modeCalls = [], pixel = 0x001b1614, looked = [], tick = null, every = 0, stopped = 0;
+globalThis.setInterval = (callback, ms) => { tick = callback; every = ms; return 7; };
+globalThis.clearInterval = id => { stopped = id; };
 const fakes = {
   GetProcAddress: (module, name) => name.v === 135 ? new P(0x7001) : name.v === 136 ? new P(0x7002) : new P(0x77001000),
   GetMenu: () => new P(hasMenu ? MENU : 0),
@@ -51,6 +53,7 @@ const fakes = {
   DrawMenuBar: window => { calls.push(['bar', window.v]); return 1; },
   SystemParametersInfoW: () => 1, CreateSolidBrush: colour => new P(0x800000 + colour), CreateFontIndirectW: () => new P(0x4444),
   SelectObject: (dc, object) => { calls.push(['select', object.v]); return new P(0x3333); },
+  GetPixel: (dc, x, y) => { looked.push([dc.v, x, y]); return pixel; },
   SetTextColor: (dc, colour) => { calls.push(['colour', colour]); return 0; }, SetBkMode: () => 1,
 };
 globalThis.NativeFunction = function (address) {
@@ -64,7 +67,7 @@ globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbac
 globalThis.send = m => sent.push(m);
 globalThis.recv = (type, callback) => waiting.push({ type, callback });
 """ + (ROOT / 'menu_dark.js').read_text(encoding='utf-8') + r"""
-installMenuDark();
+const installed = installMenuDark();
 const tell = payload => { const next = waiting.shift(); next.callback({ payload }); };
 function message(hwnd, number, lParam) {
   const args = [new P(hwnd), new P(number), new P(0), lParam || new P(0)], self = {};
@@ -105,7 +108,18 @@ tell({ window: WINDOW, on: true });                            // a drawing that
 const fill = fakes.FillRect; fakes.FillRect = () => { throw new Error('gdi gone'); };
 out.failedBar = message(WINDOW, 0x91, bar); message(WINDOW, 0x92, item(0)); message(WINDOW, 0x85);
 fakes.FillRect = fill;
-out.sent = sent;
+// the watch: a row drawn while another of our callbacks ran is light; it is asked for again, a few times at most
+out.sent = sent.slice(); sent.length = 0; calls.splice(0); looked = [];
+const ticks = n => { for (let i = 0; i < n; i++) tick(); const got = calls.splice(0).filter(c => c[0] === 'redraw'); return got; };
+out.every = every;
+out.watchDark = ticks(3); out.looked = looked[0];
+pixel = 0x00ffffff; out.watchLight = ticks(1); pixel = 0x001b1614; out.watchRight = ticks(2);
+pixel = 0x00ffffff; out.watchStays = ticks(12).length;
+pixel = 0xffffffff; tell({ window: WINDOW, on: true }); calls.splice(0); out.watchNothing = ticks(2);      // minimised
+pixel = 0x00ffffff; hasMenu = false; out.watchNoMenu = ticks(2); hasMenu = true;
+tell({ window: WINDOW, on: false }); calls.splice(0); out.watchPlain = ticks(2);                            // HX Edit's own look
+out.watchSent = sent.filter(m => /^row/.test(m.event));
+installed.dispose(); out.stopped = stopped;
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -157,6 +171,16 @@ class MenuDarkTests(unittest.TestCase):
         self.assertEqual(out['told'], [['bar', 0x720cee], ['redraw', 0x720cee, 0x0401]])
         self.assertEqual(out['sent'][:3], [{'type': 'menuDark', 'event': 'ready'}, {'type': 'menuDark', 'event': 'dark', 'popups': True},
                                            {'type': 'menuDark', 'event': 'plain', 'popups': True}])
+
+    def test_a_row_that_came_out_light_is_drawn_again(self):
+        out = self.run_harness()
+        again = ['redraw', 0x720cee, 0x0401]
+        self.assertEqual((out['every'], out['watchDark'], out['looked']), (1000, [], [0x6666, 1916, 41]))
+        self.assertEqual((out['watchLight'], out['watchRight']), ([again], []))
+        self.assertEqual(out['watchStays'], 5)                         # (never a redraw every second for good)
+        self.assertEqual((out['watchNothing'], out['watchNoMenu'], out['watchPlain']), ([], [], []))
+        self.assertEqual([(m['event'], m.get('times')) for m in out['watchSent']], [('row-again', 1), ('row-again', 2), ('row-stays-light', None)])
+        self.assertEqual(out['stopped'], 7)
 
     def test_a_drawing_that_fails_is_left_to_windows_and_said_once(self):
         out = self.run_harness()

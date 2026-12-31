@@ -31,11 +31,6 @@ class FakeJob:
 class ModeTests(unittest.TestCase):
     def setUp(self):
         FakeJob.made = []
-        cache = tempfile.TemporaryDirectory()
-        self.addCleanup(cache.cleanup)
-        patcher = patch.object(nam_modes, 'CACHE', Path(cache.name))
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def test_the_pedal_mode_is_offered_only_with_the_pedal_firmware(self):
         self.assertNotIn('pedal', [m[0] for m in nam_modes.modes(False)])
@@ -58,10 +53,6 @@ class ModeTests(unittest.TestCase):
             self.assertEqual([Path(o).name for o in out], ['one L16.nam', 'two L16.nam'])
             self.assertEqual([j.args for j in FakeJob.made], [('nam_refine.py', 'one.nam', 16, 800),
                                                               ('nam_refine.py', 'two.nam', 16, 800)])
-            FakeJob.made = []
-            out = nam_modes.train(caps[:1], 'a2-quick', temp, Path(temp, 'nam_refine.py'), job=FakeJob, show=False)
-            self.assertEqual([Path(o).name for o in out], ['one A2.nam'])
-            self.assertEqual(FakeJob.made[0].args, ('nam_refine.py', 'one.nam', 23, 800))
             FakeJob.made = []
             out = nam_modes.train(caps[:1], 'pedal', temp, Path(temp, 'nam_refine.py'), job=FakeJob, show=False)
             self.assertEqual([Path(o).name for o in out], ['one PED.wav'])
@@ -160,18 +151,6 @@ class ChooserWiringTests(unittest.TestCase):
                 patch('nam_modes.choose_mode', return_value=None):
             self.assertIsNone(launcher.choose_and_train({'files': files, 'ask': True}, 'ws'))
         self.assertEqual(launcher.choose_and_train({'files': files}, 'ws'), files)       # drag and drop: no ask
-
-    def test_original_floor_trains_only_captures_without_an_embedded_a2_lite(self):
-        launcher = self.load()
-        files = ['C:/a/embedded.nam', 'C:/a/full.nam', 'C:/a/cab.wav']
-        with patch('nam_modes.contains_a2_lite', side_effect=[True, False]) as has_lite, \
-                patch('nam_modes.choose_a2_mode', return_value='a2-quick') as choose, \
-                patch('nam_modes.train', return_value=['ws/full A2.nam']) as train:
-            result = launcher.choose_and_train({'files': files, 'ask': True, 'owner': 7}, 'ws', floor_a2=True)
-        self.assertEqual(result, ['C:/a/embedded.nam', 'ws/full A2.nam', 'C:/a/cab.wav'])
-        self.assertEqual(has_lite.call_count, 2)
-        choose.assert_called_once_with(['full'], 7)
-        self.assertEqual(train.call_args.args[:3], (['C:/a/full.nam'], 'a2-quick', 'ws'))
 
 
 if __name__ == '__main__':

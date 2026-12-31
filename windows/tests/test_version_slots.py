@@ -63,6 +63,16 @@ class RoundPlanTests(unittest.TestCase):
                     f'\nconst plan = versionRoundPlan({json.dumps(state)});'
                     f'\nconsole.log(JSON.stringify({{...plan, words: versionRoundWords({json.dumps(kind)}, plan)}}));')
 
+    def test_a_store_build_names_the_versions_by_their_blocks(self):
+        # (the same round on a Floor whose capture store holds its Lite captures: Lite 16, not Light)
+        plan = {'clear': [{'slot': 29, 'version': 'light16'}, {'slot': 30, 'version': 'light14'}], 'keep': []}
+        source = text('nam_view.js')
+        words = node(top_function(source, 'versionRoundWords') +
+                     f'\nconsole.log(JSON.stringify([versionRoundWords("discard", {json.dumps(plan)}, true), '
+                     f'versionRoundWords("discard", {json.dumps(plan)})]));')
+        self.assertEqual(words[0], 'Slots 29 (Lite 16, not saved) and 30 (Lite 14, not saved) were cleared.')
+        self.assertEqual(words[1], 'Slots 29 (Light, not saved) and 30 (Lighter, not saved) were cleared.')
+
     def test_save_clears_the_old_slot(self):
         # Original -> Light, saved: the original's slot goes, the Light one stays (the saved preset plays it)
         found = self.plan('save', now=[29, 4])
@@ -149,6 +159,17 @@ class StatusWordsTests(unittest.TestCase):
         self.assertEqual(tone_preview.floor_removed_words('the Light version', [34]),
                          'The Light version is off the Floor: slot 34 is empty now. It stays on this PC.')
         self.assertIn('slots 11, 34 are empty now', tone_preview.floor_removed_words('the original', [34, 11]))
+
+    def test_put_several(self):
+        self.assertEqual(tone_preview.floor_put_words([12, 9]),
+                         'Put 2 captures on the Floor: User IR 9, 12. They are checked on the Floor next. No preset changed.')
+        self.assertEqual(tone_preview.floor_put_words([5], skipped=2),
+                         'Put 1 capture on the Floor: User IR 5. It is checked on the Floor next. No preset changed. '
+                         '2 were on the Floor already.')
+        self.assertEqual(tone_preview.floor_put_words([], skipped=1), '1 was on the Floor already.')
+        self.assertEqual(tone_preview.floor_put_words([3], failed=[('REX', 'Local capture export name is not a filename')]),
+                         'Put 1 capture on the Floor: User IR 3. It is checked on the Floor next. No preset changed. '
+                         'Not put on the Floor: REX (Local capture export name is not a filename).')
 
 
 class PutOnBlockTests(unittest.TestCase):
@@ -316,8 +337,8 @@ class VersionPlaceTests(unittest.TestCase):
 
     def test_the_workbench_page_uses_them(self):
         page = text('workbench.html')
-        self.assertIn("const place = workbenchVersionPlace(v.key === 'original' ? row.irSlots : (row.versionSlots || {})[v.key], usage, loadedPreset, blockSlots);", page)
-        self.assertIn("if (connected && place.removable) {", page)
+        self.assertIn(": workbenchVersionPlace(v.key === 'original' ? row.irSlots : (row.versionSlots || {})[v.key], usage, loadedPreset, blockSlots);", page)
+        self.assertIn("if (connected && place.removable && !storeFloor) {", page)
         self.assertIn("ask2('floorRemove', v.key)", page)
 
 

@@ -46,26 +46,14 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(state, {'after': 0.031})
 
 
-class CandidateTests(unittest.TestCase):
-    def test_discovers_the_optional_per_user_training_environment(self):
-        with tempfile.TemporaryDirectory() as folder:
-            python = Path(folder, 'HX Edit NAM', 'Training', 'Scripts', 'python.exe')
-            python.parent.mkdir(parents=True)
-            python.touch()
-            with patch.dict('os.environ', {'LOCALAPPDATA': folder}), \
-                    patch('nam_tools.venv_python', return_value=None):
-                candidates = nam_light.python_candidates(Path(folder, 'tools', 'nam_refine.py'))
-        self.assertIn(str(python), candidates)
-
-
 class JobTests(unittest.TestCase):
-    def run_job(self, folder, capture, find_python=lambda _: sys.executable, refine=None, layers=16, steps=800):
+    def run_job(self, folder, capture, find_python=lambda _: sys.executable, refine=None):
         events = Queue()
         if refine is None:
             refine = Path(folder, 'nam_refine.py')
             refine.write_text(FAKE_REFINE, encoding='utf-8')
         output = Path(folder, 'out.nam')
-        job = nam_light.LightJob(refine, Path(folder, capture), output, layers, steps, events.put, find_python=find_python)
+        job = nam_light.LightJob(refine, Path(folder, capture), output, 16, 800, events.put, find_python=find_python)
         job.thread.join(timeout=30)
         result = []
         while True:
@@ -81,22 +69,6 @@ class JobTests(unittest.TestCase):
             self.assertEqual(events[-1], {'layers': 16, 'step': 400, 'steps': 800, 'before': 0.0104, 'best': 0.019,
                                           'after': 0.0177, 'done': True})
 
-    def test_a2_lite_refine_uses_the_local_cli_without_a_layers_option(self):
-        with tempfile.TemporaryDirectory() as folder:
-            refine = Path(folder, 'nam_refine.py')
-            refine.write_text('''import sys
-args = sys.argv[1:]
-if '--layers' in args:
-    sys.exit('nam_refine.py does not accept --layers')
-out = args[args.index('-o') + 1]
-print('step 1/800: held-out ESR 0.02000 (best 0.01900), 1 s')
-open(out, 'w').write('{}')
-print('[+] ' + out + ': error against the teacher 1.04% -> 1.77% (held-out ESR), loudness -15.4 dB')
-''', encoding='utf-8')
-            events = self.run_job(folder, 'AC30.nam', refine=refine, layers=23)
-            self.assertTrue(events[-1]['done'])
-            self.assertEqual(events[-1]['layers'], 23)
-
     def test_reports_nam_refine_refusal_and_missing_torch(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertIn('no bigger model', self.run_job(folder, 'fail.nam')[-1]['error'])
@@ -109,7 +81,7 @@ class LibraryWiringTests(unittest.TestCase):
     def test_page_renders_the_light_panel(self):
         page = render_library({})
         self.assertIn('id="lighter"', page)
-        self.assertIn('~39% DSP', page)            # (29.5 of a DSP's 75 units on the LT: 39%)
+        self.assertIn('~37% DSP', page)            # (the Floor's NAM Lite 16: 2800 of a DSP's 7500: 37%)
         self.assertIn('id="lightPedal"', page)
         self.assertIn("':16:quick'", page)        # the pedal button's own job: 16 layers, Quick
 

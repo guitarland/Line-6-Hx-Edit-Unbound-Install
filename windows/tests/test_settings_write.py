@@ -1,4 +1,6 @@
-"""Concurrent settings updates must preserve every key and leave valid JSON."""
+"""settings.json is changed one save at a time and never left half-written (review 2026-12-06, finding 6): the pages'
+handlers save from more than one thread, and load_settings reads a file it cannot parse as {}, so a lost or torn write
+could drop every other setting. No HX Edit or device."""
 import json
 from pathlib import Path
 import tempfile
@@ -17,6 +19,7 @@ class SettingsWriteTests(unittest.TestCase):
         patcher = mock.patch.object(nam_catalog, 'SETTINGS', self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # (conftest stands in a mock for load_settings that hands every caller one shared {}: read the real file here)
         reader = mock.patch.object(nam_catalog, 'load_settings', self.read)
         reader.start()
         self.addCleanup(reader.stop)
@@ -32,27 +35,29 @@ class SettingsWriteTests(unittest.TestCase):
         nam_catalog.save_setting('layout', 'stage')
         start = threading.Barrier(8)
 
-        def save(number):
+        def save(n):
             start.wait()
-            for value in range(25):
-                nam_catalog.save_setting(f'key{number}', value)
+            for i in range(25):
+                nam_catalog.save_setting(f'key{n}', i)
 
-        threads = [threading.Thread(target=save, args=(number,)) for number in range(8)]
+        threads = [threading.Thread(target=save, args=(n,)) for n in range(8)]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join()
         settings = json.loads(self.path.read_text(encoding='utf-8'))
-        self.assertEqual(settings, {'layout': 'stage', **{f'key{number}': 24 for number in range(8)}})
-        self.assertEqual([path.name for path in self.path.parent.iterdir()], ['settings.json'])
+        self.assertEqual(settings, {'layout': 'stage', **{f'key{n}': 24 for n in range(8)}})
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ['settings.json'])   # no temporary file left
 
-    def test_overlapping_reads_do_not_lose_each_others_keys(self):
+    def test_two_saves_at_once_do_not_lose_each_others_key(self):
+        # Slow reads make the two saves overlap: without the lock the second write was made from a read taken before
+        # the first one landed, and dropped its key.
         read = self.read
         start = threading.Barrier(2)
 
         def slow_read():
             settings = read()
-            time.sleep(0.05)
+            time.sleep(0.1)
             return settings
 
         def save(key):
@@ -60,26 +65,26 @@ class SettingsWriteTests(unittest.TestCase):
             nam_catalog.save_setting(key, True)
 
         with mock.patch.object(nam_catalog, 'load_settings', slow_read):
-            threads = [threading.Thread(target=save, args=(key,)) for key in ('floorLiveJson', 'layout')]
+            threads = [threading.Thread(target=save, args=(key,)) for key in ('pins', 'layout')]
             for thread in threads:
                 thread.start()
             for thread in threads:
                 thread.join()
-        self.assertEqual(self.read(), {'floorLiveJson': True, 'layout': True})
+        self.assertEqual(read(), {'pins': True, 'layout': True})
 
-    def test_failed_write_leaves_the_previous_file_intact(self):
+    def test_a_write_that_fails_leaves_the_old_file_whole(self):
         nam_catalog.save_setting('layout', 'stage')
         before = self.path.read_bytes()
         with mock.patch.object(nam_catalog.os, 'replace', side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
-                nam_catalog.save_setting('floorLiveJson', 'new-path')
+                nam_catalog.save_setting('pins', [1, 2])
         self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual([path.name for path in self.path.parent.iterdir()], ['settings.json'])
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ['settings.json'])   # the temporary one gone
 
-    def test_gear_choice_uses_the_same_atomic_write(self):
+    def test_the_gear_choice_goes_through_the_same_write(self):
         nam_catalog.save_setting('layout', 'stage')
         self.assertTrue(nam_catalog.save_gear_choice('helix-3d'))
-        settings = self.read()
+        settings = nam_catalog.load_settings()
         self.assertEqual(settings['layout'], 'stage')
         self.assertEqual(settings[nam_catalog.GEAR_CHOICE_KEY], 'helix-3d')
 

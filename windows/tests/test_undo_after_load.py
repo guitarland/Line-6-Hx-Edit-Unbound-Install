@@ -84,7 +84,7 @@ class OwnStepsTests(unittest.TestCase):
 
     def test_the_page_and_the_script_use_them(self):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
-        self.assertIn('const can = workbenchUndoRedo(state.undo, state.redo, ownSteps, redoTrack);', page)
+        self.assertIn('const can = workbenchUndoRedo(state.undo, state.lookRedo === true ? true : state.redo, ownSteps, redoTrack);', page)
         self.assertIn("$('undo').disabled = !can.undo;", page)
         self.assertIn("$('redo').disabled = !can.redo;", page)
         self.assertIn('ownSteps = workbenchOwnSteps(ownSteps, state.undoAt, preset, state.undoSize);', page)
@@ -127,8 +127,8 @@ class OneStepPerChoiceTests(unittest.TestCase):
 
     def test_the_page_and_the_script_ask_once(self):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
-        self.assertIn("else if (symbol !== block.model && !workbenchSwapRepeat(swapAsked, block, {symbol}, Date.now())) {", page)
-        self.assertIn("!workbenchSwapRepeat(swapAsked, block, {slot: c.slot}, Date.now())) {", page)
+        self.assertIn("else if ((symbol !== block.model || !!cab !== !!block.cab) && !workbenchSwapRepeat(swapAsked, block, {symbol, ...withCab}, Date.now())) {", page)
+        self.assertIn("!workbenchSwapRepeat(swapAsked, block, {slot: v.slot}, Date.now())) {", page)   # (the capture's default version since 2026-12-04: test_leftovers_capture_version)
         # (the row clicked shows as in use at once; a refusal redraws the list as it was)
         self.assertIn("choice.classList.add('on'); choice.querySelector('i').textContent = 'in use';", page)
         self.assertIn("addFollow = null; swapAsked = null; replaced = null; toast(message.text);", page)

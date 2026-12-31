@@ -37,6 +37,7 @@ $ConverterCommit = 'c94834768546393420692794fdbb27c9cc31d718'
 $Packages = @('frida==17.5.2', 'msgpack==1.2.4', 'numpy', 'pillow==13.0.0', 'sounddevice==0.5.6', 'soundfile==0.14.0',
               'pyusb==1.3.1', 'libusb-package==1.0.30.1')
 $FloorToolsRepo = 'https://github.com/Suddl3/hx-unbound-floor.git'   # Send to Floor's tools (helix-floor/floor/auto)
+$FloorToolsCommit = '83c44fd8aaee01d3dd557f4a5e81b4c13079922b'
 $ArtRepo = 'https://github.com/Suddl3/hx-edit-unbound'
 $ArtPacks = @('helix-gear-art', 'nam-gear-art', 'focus-backgrounds')
 $ArtFolders = @('helix-gear-art\full', 'nam-gear-art\full', 'focus-backgrounds\sources')

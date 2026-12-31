@@ -97,6 +97,27 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(library.entries(), {})
             self.assertFalse(Path(folder, 'library', f'{first}.nam').exists())
 
+    def test_remove_many_writes_the_catalog_once_and_tells_the_pages_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            library = Library(Path(folder, 'library'))
+            ids = []
+            for n in range(4):
+                capture = Path(folder, f'c{n}.nam')
+                capture.write_text('{"weights": [%d]}' % n, encoding='utf-8')
+                ids.append(library.add(capture))
+            changes, writes = [], []
+            library.subscribe(lambda: changes.append(1))
+            write = library._write
+            with patch.object(library, '_write', side_effect=lambda entries: (writes.append(1), write(entries))):
+                self.assertEqual(library.remove_many([ids[0], ids[2], 'not-in-the-library', ids[0]]), 2)
+            self.assertEqual((len(writes), len(changes)), (1, 1))
+            self.assertEqual(sorted(library.entries()), sorted([ids[1], ids[3]]))
+            for gone in (ids[0], ids[2]):
+                self.assertFalse(Path(library.folder, gone + '.nam').exists())
+            self.assertTrue(Path(library.folder, ids[1] + '.nam').exists())
+            self.assertEqual(library.remove_many(['not-in-the-library']), 0)     # nothing to remove: no write
+            self.assertEqual(len(writes), 1)
+
     def test_a_kept_wav_with_its_original_attached_can_be_trained_and_keeps_its_identity(self):
         with tempfile.TemporaryDirectory() as folder:
             library = Library(Path(folder, 'library'))
@@ -138,6 +159,37 @@ class LibraryTests(unittest.TestCase):
                 library.attach_original(identity, original)
             with self.assertRaises(ValueError):
                 library.attach_original(own, original)            # a .nam entry needs none
+
+    def test_a_nam_already_attached_to_a_kept_wav_is_not_added_as_its_own_entry(self):
+        # the reverse of the one above: two rows would claim one Full on the Floor (full_cid)
+        import nam_library
+        import workbench
+        from nam_library import full_cid
+        with tempfile.TemporaryDirectory() as folder:
+            library = Library(Path(folder, 'library'))
+            library.folder.mkdir()
+            identity = 'cd' * 32
+            Path(library.folder, identity + '.wav').write_bytes(b'RIFF floor copy')
+            library._write({identity: dict(name='Mesa', irName='Mesa', format='.wav')})
+            original = Path(folder, 'Mesa.nam')
+            original.write_text('{"weights": [2]}', encoding='utf-8')
+            kept = library.attach_original(identity, original)
+            with self.assertRaisesRegex(ValueError, 'That .nam is already in the library'):
+                library.add(original)
+            entries = library.entries()
+            self.assertEqual((list(entries), entries[identity]['original']), ([identity], kept))
+            self.assertEqual([i for i, e in entries.items() if full_cid(i, e).hex() == kept[:32]], [identity])
+            other = Path(folder, 'Other.nam')
+            other.write_text('{"weights": [3]}', encoding='utf-8')
+            again = library.add(other)
+            self.assertEqual(library.add_data(other.read_bytes(), 'Other.nam'), (again, False))   # already in: as before
+            # an import of a folder holding both: the other is counted as there already, the import goes on
+            third = Path(folder, 'Third.nam')
+            third.write_text('{"weights": [4]}', encoding='utf-8')
+            with patch.object(nam_library, 'check_nam'):
+                stats = workbench.import_files(library, [original, third])
+            self.assertEqual((stats['added'], stats['same'], stats['bad']), (1, 1, []))
+            self.assertEqual(sorted(library.entries()), sorted([identity, again, library.add(third)]))
 
 
 if __name__ == '__main__':

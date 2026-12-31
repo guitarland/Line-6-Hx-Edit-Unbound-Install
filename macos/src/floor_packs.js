@@ -114,11 +114,16 @@
   const GROUPS = {helix: 'For Helix models', captures: 'For your NAM captures', backgrounds: 'Backgrounds'};
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // (a send's time, from what it writes: floor_send.send_minutes, rounded up to 5)
-  const sendTime = min => (min ? 'About ' + min + ' min · ' : '') + 'HX Edit closes meanwhile';
+  // (through HX Edit's link, s.bridge: HX Edit stays open, and the time is the shared one, about twice as long)
+  const sendTime = (min, shared) => (min ? 'About ' + min + ' min · ' : '') + (shared ? 'HX Edit stays open' : 'HX Edit closes meanwhile');
   const mb = bytes => Math.round((bytes || 0) / 1e6);
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
   const list = items => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
-  const slotWords = slots => (slots.length === 1 ? 'Slot ' : 'Slots ') + list(slots.length > 6 ? slots.slice(0, 6).concat([(slots.length - 6) + ' more']) : slots);
+  // A NAM capture's picture goes by store Model number on a Floor with a capture store (the state's by_store,
+  // floor_send.packs_state), else by User IR slot: packsView and chipView set it from the state they draw.
+  let byStore = false;
+  const one = (n, start) => (byStore ? 'Model ' : start ? 'Slot ' : 'slot ') + n;
+  const slotWords = slots => (byStore ? (slots.length === 1 ? 'Model ' : 'Models ') : slots.length === 1 ? 'Slot ' : 'Slots ') + list(slots.length > 6 ? slots.slice(0, 6).concat([(slots.length - 6) + ' more']) : slots);
   function when(at) {
     // a reading's time (seconds) or a send's ("2026-12-02T20:15:00"): "today at 14:02" / "2 Dec at 14:02"
     const d = typeof at === 'number' ? new Date(at * 1000) : at ? new Date(String(at)) : null;
@@ -142,6 +147,7 @@
   // The view of a state: every word, each button's ask. local: this page's own {confirm, sheet, changed, applyAsk}.
   function packsView(s, local) {
     s = s || {}; local = local || {};
+    byStore = !!s.by_store;
     const rows = s.rows || [], f = s.floor || {}, h = s.headline || {key: 'reading'}, art = s.art || null;
     const choice = s.choice || 'helix-3d', want = choice === 'real-named' ? 'named' : choice === 'real-plain' ? 'plain' : null;
     const sends = s.sends || {}, row = id => rows.find(r => r.id === id) || {};
@@ -151,7 +157,17 @@
     const canRead = !!(s.connection && s.connection.can_read);
     // (without the full-size capture pictures a send waits: it never sends the small icons instead)
     const capReady = s.captures_ready !== false;
-    const send = {do: 'confirm', label: 'Update your Floor', sub: capReady ? sendTime(sends.minutes) : 'Download Gear art for captures first', disabled: !canSend || !capReady};
+    // (look sync, floor_send.gear_shown: HX Edit shows the Floor's names and pictures where it can follow them; the
+    // choice waits. fo.follows says which part follows, fo.missing a pack the Floor has and this PC hasn't)
+    const fo = s.follow || null, follows = part => !!(fo && fo.follows && fo.follows[part]);
+    const shownPic = fo ? fo.pictures : '3d', label = c => (CHOICES.find(x => x[0] === c) || ['', ''])[1];
+    const mins = (m => m ? ', about ' + m + ' min' : '')(s.bridge ? sends.minutes_shared : sends.minutes);
+    const getPack = variant => {
+      const p = row('real-' + variant).pc || {};
+      return downloading ? {do: 'artStop', label: 'Stop download', sub: p.state === 'unpacking' ? 'Unpacking…' : 'Downloading ' + mb(p.done) + ' of ' + mb(p.total) + ' MB'}
+                         : {do: 'artGet', variant, label: 'Download ' + GEAR[variant], sub: mb(p.size || 246e6) + ' MB from HX Unbound Art'};
+    };
+    const send = {do: 'confirm', label: 'Update your Floor', sub: capReady ? (s.bridge ? sendTime(sends.minutes_shared, true) : sendTime(sends.minutes)) : 'Download Gear art for captures first', disabled: !canSend || !capReady};
     const what = () => {
       const o = sends.overlay, parts = [o ? GEAR[o.variant] + (o.count ? ' (' + o.count + ' pictures)' : '') : '3D renders'];
       if (sends.captures) parts.push(plural(sends.captures, 'capture picture'));
@@ -188,13 +204,22 @@
         card = {calm: true, title: 'HX Edit hasn’t read your Floor yet.',
                 line: 'It reads the Floor at every start, while HX Edit isn’t holding its USB link.',
                 quiet: s.connection && s.connection.can_read === false ? {do: 'sheet', label: 'Floor connection…'} : {do: 'check', label: 'Check the Floor now', disabled: !canRead}}; break;
+      case 'sending':
+        // (a send through HX Edit's link is at work in its own window, maybe behind HX Edit: never a second one, E#72)
+        card = h.work === 'check' ? {calm: true, title: 'HX Edit is reading your Floor in its own window.', line: 'It takes a moment.'}
+             : h.work === 'apply' ? {calm: true, title: 'The look is going to your Floor in its own window.', line: 'It takes a moment.'}
+             : {calm: true, title: 'Your Floor is being updated in its own window.',
+                line: 'The Send to Floor window shows how far it is. Leave it open until it finishes: closing it stops the send.'};
+        card.primary = {do: 'show', label: h.work === 'send' || !h.work ? 'Show the send window' : 'Show the window'}; break;
       case 'partial':
         card = {title: 'A send to your Floor stopped part way.', line: 'It picks up where it left off. Until it finishes, your Floor shows no gear pictures.',
-                primary: {do: 'confirm', label: 'Resume', sub: capReady ? 'HX Edit closes meanwhile' : 'Download Gear art for captures first', disabled: !canSend || !capReady}}; break;
+                primary: {do: 'confirm', label: 'Resume', sub: capReady ? (s.bridge ? 'HX Edit stays open' : 'HX Edit closes meanwhile') : 'Download Gear art for captures first', disabled: !canSend || !capReady}}; break;
       case 'need-download': {
         const p = row('real-' + h.variant).pc || {};
         card = {title: 'You chose ' + GEAR[h.variant] + ', but its pictures aren’t on this PC.',
-                line: 'Until then HX Edit and your Floor show 3D renders under real names. Download the pack (' + mb(p.size || 246e6) + ' MB), then update your Floor.',
+                line: 'Until then HX Edit shows ' + GEAR[shownPic] + '. ' + (follows('pictures') && fo.missing === h.variant
+                  ? 'Your Floor already has them: download the pack (' + mb(p.size || 246e6) + ' MB) and HX Edit matches it.'
+                  : 'Download the pack (' + mb(p.size || 246e6) + ' MB), then update your Floor.'),
                 primary: downloading ? {do: 'artStop', label: 'Stop download', sub: p.state === 'unpacking' ? 'Unpacking…' : 'Downloading ' + mb(p.done) + ' of ' + mb(p.total) + ' MB'}
                                      : {do: 'artGet', variant: h.variant, label: 'Download ' + GEAR[h.variant], sub: mb(p.size || 246e6) + ' MB from HX Unbound Art'}};
         break;
@@ -220,15 +245,31 @@
                 line: 'One send puts every gear picture, capture picture and scene on it. After that, a background change takes seconds.',
                 primary: Object.assign({}, send, {label: 'Send to your Floor'})}; break;
       case 'floor-ahead':
-        card = {title: 'Your Floor shows real gear. HX Edit shows 3D renders.',
-                line: 'Show gear as is ' + (CHOICES.find(c => c[0] === choice) || ['', ''])[1] + '. Switch HX Edit to ' + GEAR[h.floor] + ', or put 3D renders back on the Floor.',
-                primary: {do: 'use', choice: 'real-' + h.floor, label: 'Use real gear in HX Edit'},
-                quiet: {do: 'confirm', label: 'Put 3D renders on the Floor', disabled: !canSend}}; break;
+        // (HX Edit follows the Floor's pictures: the choice of 3D renders waits for a picture update; without the
+        // Floor's pack here, HX Edit keeps 3D renders and says the pack is needed to match)
+        card = !follows('pictures')
+          ? {title: 'Your Floor shows real gear. HX Edit shows 3D renders.',
+             line: 'Show gear as is ' + label(choice) + '. Switch HX Edit to ' + GEAR[h.floor] + ', or put 3D renders back on the Floor.',
+             primary: {do: 'use', choice: 'real-' + h.floor, label: 'Use real gear in HX Edit'},
+             quiet: {do: 'confirm', label: 'Put 3D renders on the Floor', disabled: !canSend}}
+          : fo.missing === h.floor
+          ? {title: 'Your Floor shows ' + GEAR[h.floor] + '. This PC doesn’t have that pack.',
+             line: 'HX Edit shows 3D renders until you download it. Show gear as is ' + label(choice) + ': it needs a picture update' + mins + '.',
+             primary: getPack(h.floor), quiet: {do: 'confirm', label: 'Put 3D renders on the Floor', disabled: !canSend}}
+          : {title: 'Your Floor shows ' + GEAR[h.floor] + ', so HX Edit does too.',
+             line: 'Show gear as is ' + label(choice) + ': it needs a picture update' + mins + '.',
+             primary: Object.assign({}, send, {label: 'Put 3D renders on the Floor'}),
+             quiet: {do: 'use', choice: 'real-' + h.floor, label: 'Choose ' + GEAR[h.floor]}}; break;
       case 'gear-behind': {
         const more = missing();
-        card = {title: h.floor === '3d' ? 'HX Edit shows real gear. Your Floor still shows 3D renders.' : 'HX Edit shows ' + GEAR[h.now] + '. Your Floor shows ' + GEAR[h.floor] + '.',
-                line: 'Show gear as is ' + GEAR[h.now] + ', so both should show it. The pack is on this PC but not on the Floor yet.' + (more.length ? ' ' + list(more) + ' go with it.' : ''),
-                primary: send};
+        card = !follows('pictures')
+          ? {title: h.floor === '3d' ? 'HX Edit shows real gear. Your Floor still shows 3D renders.' : 'HX Edit shows ' + GEAR[h.now] + '. Your Floor shows ' + GEAR[h.floor] + '.',
+             line: 'Show gear as is ' + GEAR[h.now] + ', so both should show it. The pack is on this PC but not on the Floor yet.' + (more.length ? ' ' + list(more) + ' go with it.' : ''),
+             primary: send}
+          : {title: fo.missing === h.floor ? 'Your Floor shows ' + GEAR[h.floor] + '. This PC doesn’t have that pack, so HX Edit shows 3D renders.'
+                                           : 'Your Floor shows ' + GEAR[h.floor] + ', so HX Edit does too.',
+             line: 'Show gear as is ' + GEAR[h.now] + ': it needs a picture update' + mins + '.' + (more.length ? ' ' + list(more) + ' go with it.' : ''),
+             primary: send};
         break;
       }
       case 'set-missing': {
@@ -236,7 +277,7 @@
         const older = (h.slots || []).length;
         card = {title: h.older ? 'Your Floor has an older set of capture pictures.' : 'Your Floor has ' + h.floor + ' of the ' + h.of + ' capture pictures.',
                 line: 'Update your Floor once to put all ' + h.of + ' there. After that, a new capture only ever needs Apply now, in seconds.' +
-                      (older ? ' ' + (older === mineCount && older > 1 ? 'All ' + older + ' capture slots' : slotWords(h.slots)) +
+                      (older ? ' ' + (older === mineCount && older > 1 ? 'All ' + older + (byStore ? ' captures' : ' capture slots') : slotWords(h.slots)) +
                                ' get the new pictures with it.' : '') +
                       (h.scenes ? ' ' + plural(h.scenes, 'new scene') + ' go with it.' : ''),
                 primary: Object.assign({}, send, {label: 'Update your Floor once'})};
@@ -246,7 +287,7 @@
         // (the Floor's own answer to a look: the picture isn't there. Said once, calmly: one send, never a warning)
         const slots = h.slots || [];
         card = {calm: true, title: (slots.length ? slotWords(slots) + (slots.length === 1 ? '’s picture isn’t' : '’ pictures aren’t') : 'A capture picture isn’t') + ' on your Floor.',
-                line: 'Apply now can only link pictures your Floor holds. One Update your Floor puts ' + (slots.length === 1 ? 'it' : 'them') + ' there; until then the slot keeps its picture.',
+                line: (s.live ? 'The rest of the look is on your Floor. ' : 'Apply now can only link pictures your Floor holds. ') + 'One Update your Floor puts ' + (slots.length === 1 ? 'it' : 'them') + ' there; until then ' + (byStore ? 'the Model' : 'the slot') + ' keeps its picture.',
                 quiet: Object.assign({}, send)};
         break;
       }
@@ -256,17 +297,19 @@
         const older = slots.length ? 'older capture pictures' : '', scenes = h.scenes ? plural(h.scenes, 'new scene') : '';
         card = {title: older && scenes ? 'Your Floor has older capture pictures and is missing ' + scenes + '.'
                                        : older ? 'Your Floor has older capture pictures.' : 'Your Floor is missing ' + scenes + '.',
-                line: (slots.length ? (slots.length === all && all > 1 ? 'All ' + all + ' capture slots show'
-                                       : slots.length === 1 ? 'Slot ' + slots[0] + ' shows'
-                                       : 'Slots ' + list(slots.length > 6 ? slots.slice(0, 6).concat([(slots.length - 6) + ' more']) : slots) + ' show') +
+                line: (slots.length ? (slots.length === all && all > 1 ? 'All ' + all + (byStore ? ' captures show' : ' capture slots show')
+                                       : slotWords(slots) + (slots.length === 1 ? ' shows' : ' show')) +
                                       ' a different picture than this PC’s.' : '') +
                       (h.scenes ? (slots.length ? ' ' : '') + 'New scenes came with this version of HX Edit Unbound.' : ''),
                 primary: send};
         break;
       }
       case 'names':
-        card = {calm: true, title: 'Your Floor was built with ' + (h.floor === 'real' ? 'real' : 'Helix') + ' names.',
-                line: 'HX Edit shows ' + (h.floor === 'real' ? 'Helix' : 'real') + ' names. The Floor can’t switch its names yet: they come with the firmware build. The pictures are the same on both.'}; break;
+        card = follows('names')
+          ? {calm: true, title: 'Your Floor shows ' + (h.floor === 'real' ? 'real' : 'Helix') + ' names, so HX Edit shows them too.',
+             line: 'Show gear as wants ' + (h.floor === 'real' ? 'Helix' : 'real') + ' names. ' + namesHow(h.floor, s.namesSwitch) + ' The pictures are the same on both.'}
+          : {calm: true, title: 'Your Floor shows ' + (h.floor === 'real' ? 'real' : 'Helix') + ' names.',
+             line: 'HX Edit shows ' + (h.floor === 'real' ? 'Helix' : 'real') + ' names. ' + namesHow(h.floor, s.namesSwitch) + ' The pictures are the same on both.'}; break;
       default: {
         // (a Floor with the whole capture picture set holds all of them; one from before the set, just this PC's captures')
         const set = row('capture-set').floor || {};
@@ -279,14 +322,32 @@
     }
     // (a finished send the Floor shows only after a restart: said calmly until it restarts, or the player says they did)
     if (s.restart) card.restart = {text: 'Restart your Floor to see the new pictures: turn it off and on once.', link: {do: 'restarted', label: 'Done'}};
-    if ((s.notes || []).includes('names')) card.note = 'Your Floor was built with ' + (f.names === 'real' ? 'real' : 'Helix') + ' names. It can’t switch them yet.';
-    if (local.applyAsk) {
+    const notes = [];
+    if ((s.notes || []).includes('names')) notes.push(follows('names')
+      ? 'Your Floor shows ' + (f.names === 'real' ? 'real' : 'Helix') + ' names, so HX Edit shows them too. ' + namesHow(f.names, s.namesSwitch)
+      : 'Your Floor shows ' + (f.names === 'real' ? 'real' : 'Helix') + ' names. ' + namesHow(f.names, s.namesSwitch));
+    // (what HX Edit's own lists can show only from a new start: the Workbench and Focus Mode already match the Floor)
+    if (fo && (fo.next_start || []).length) notes.push('HX Edit will match your Floor at its next start.');
+    if (notes.length) card.note = notes.join(' ');
+    // (settings.json "linkBridge" and HX Edit holds the Floor with the proxy: the tools share its link, HX Edit stays open;
+    // the window says so plainly and offers the usual way if this Floor's firmware can't share it)
+    if (local.applyAsk && s.bridge) {
+      card = {title: 'Apply now?', confirm: true,
+              line: 'Your Floor takes the look through HX Edit’s link. HX Edit stays open.',
+              primary: {do: 'apply', label: 'Apply'}, quiet: {do: 'cancel', label: 'Not now'}};
+    } else if (local.applyAsk) {
       card = {title: 'Apply now?', confirm: true,
               line: 'HX Edit closes for a few seconds while your Floor takes the look, then opens again by itself.',
               line2: 'Save your preset first.',
               primary: {do: 'apply', label: 'Close HX Edit and apply'}, quiet: {do: 'cancel', label: 'Not now'}};
     }
-    if (local.confirm) {
+    if (local.confirm && s.bridge) {
+      const shared = sends.minutes_shared || (sends.minutes ? sends.minutes * 2 : 0);
+      card = {title: 'Update your Floor?', confirm: true,
+              line: what() + ' go to the Floor through HX Edit’s link, so HX Edit stays open. It takes ' + (shared ? 'about ' + shared + ' minutes' : 'a while') + ', about twice as long as with HX Edit closed. Until it finishes, the Floor shows no gear pictures. When it’s done, turn your Floor off and on to see them.',
+              line2: 'For a faster send, the send window can close HX Edit at any point and go on from there.',
+              primary: {do: 'send', label: 'Send'}, quiet: {do: 'cancel', label: 'Not now'}};
+    } else if (local.confirm) {
       card = {title: 'Update your Floor?', confirm: true,
               line: what() + ' go to the Floor. It takes ' + (sends.minutes ? 'about ' + sends.minutes + ' minutes' : 'a while') + ', because the Floor’s USB link is slow. Until it finishes, the Floor shows no gear pictures. When it’s done, turn your Floor off and on to see them.',
               line2: 'HX Edit has to close while it runs, and opens again by itself. Save your preset first.',
@@ -295,8 +356,15 @@
 
     // Show gear as: four choices, one setting (the names and the pictures together)
     const picked = local.choice || choice;          // (a click shows at once; the launcher's state follows)
+    // (following the Floor: the choice waits only where it differs, gear_follow's waiting: pictures for a send, names
+    // for a change on the Floor)
+    const waits = new Set(((fo && fo.waiting) || []).map(w => w.what));
+    const waitsFor = waits.has('pictures') && waits.has('names') ? ' Your choice here waits for a picture update and those names on the Floor.'
+                   : waits.has('pictures') ? ' Your choice here waits for a picture update.'
+                   : waits.has('names') ? ' Your choice here waits for those names on the Floor.' : '';
     const choiceView = {options: CHOICES.map(([id, label]) => ({id, label, on: id === picked})),
-                        hint: local.changed ? 'HX Edit shows the new names and pictures the next time it starts.' : 'One choice for names and pictures, in HX Edit and on the Floor.'};
+                        hint: follows('names') || follows('pictures') ? 'HX Edit shows gear the way your Floor has it.' + waitsFor
+                            : local.changed ? 'HX Edit shows the new names and pictures the next time it starts.' : 'One choice for names and pictures, in HX Edit and on the Floor.'};
 
     // The table
     const floorHead = provenance(f);
@@ -333,13 +401,13 @@
   // (amber, on a line of its own, with its button). A capture whose picture the Floor holds is not left: its link goes
   // with the look at close (or the next start), so it is a quiet line with "or now", never amber. {small, warn, note,
   // link, action} or null.
-  const goesWords = sl => (sl.length === 1 ? 'slot ' + sl[0] + '’s picture goes' : plural(sl.length, 'capture') + '’ pictures go') + ' to the Floor when you close HX Edit';
+  const goesWords = sl => (sl.length === 1 ? one(sl[0]) + '’s picture goes' : plural(sl.length, 'capture') + '’ pictures go') + ' to the Floor when you close HX Edit';
   function mineWords(m, o) {
     const n = (m && m.count) || 0;
     if (!n || !m.state || m.state === 'partial') return null;
     if (m.state === 'unknown') return m.why === 'no-art' ? {small: ' · can’t compare your captures here'} : null;
-    const which = sl => sl.length === 1 ? 'slot ' + sl[0] : plural(sl.length, 'capture');
-    const pictures = sl => sl.length === 1 ? 'slot ' + sl[0] + '’s picture' : plural(sl.length, 'capture') + '’ pictures';
+    const which = sl => sl.length === 1 ? one(sl[0]) : plural(sl.length, 'capture');
+    const pictures = sl => sl.length === 1 ? one(sl[0]) + '’s picture' : plural(sl.length, 'capture') + '’ pictures';
     const linked = k => k === n ? (n === 1 ? ' · your capture linked' : ' · all ' + n + ' of your captures linked')
                                 : k > 0 ? ' · ' + k + ' of your ' + plural(n, 'capture') + ' linked' : '';
     const update = {do: 'confirm', label: 'Update your Floor', disabled: !o.canSend || !o.capReady};
@@ -378,12 +446,21 @@
                                               action: {do: 'confirm', label: 'Update your Floor', disabled: !o.canSend || !o.capReady}};
         if (r.id === 'scenes' && c.new) return {tone: grey || 'wait', text: plural(c.new, 'new scene'), small: ' · not on the Floor yet'};
         return r.in_use ? {tone: grey || 'wait', text: 'Not on the Floor'} : {tone: 'none', text: 'Not on the Floor'};
-      case 'partial': return {tone: grey || 'wait', text: 'Part way', small: ' · the send stopped'};
+      case 'partial': return {tone: grey || 'wait', text: 'Part way', small: c.sending ? ' · sending now' : ' · the send stopped'};
       case 'unknown':
         return f.source === 'unknown' ? {tone: 'none', text: 'Can’t tell', small: ' · sent from another PC or an older version'}
                                       : {tone: 'none', text: 'Not read yet'};
       default: return {tone: 'none', text: ''};
     }
+  }
+
+  // How to change the names on the Floor (hx-unbound-floor names_settings.py: Default or Real, at once). can: whether its
+  // firmware has that setting (the state's namesSwitch, floor_unbound.names_switch); when that isn't known, both are said.
+  function namesHow(shown, can) {
+    if (can === false) return 'This firmware can’t switch its names: they come with the firmware build.';
+    const set = 'To change them, set Global Settings > Unbound > Model Names to ' + (shown === 'real' ? 'Default' : 'Real');
+    return can ? set + ', on the Floor or on HX Edit’s Floor settings page. The Floor changes at once. HX Edit sees a change made on the Floor at its next start.'
+               : set + ' on the Floor. Firmware without that page can’t switch its names.';
   }
 
   const VIA = {identify: ' its identify query', emmc: ' through its memory'};
@@ -393,13 +470,16 @@
     if (fw.artPacks === false) return 'Without Art packs. Build a new HX Unbound firmware with the firmware builder and flash it as before.';
     if (fw.artPacks !== true) return 'Can’t tell: the Floor tools here are older than Art packs. Run setup.ps1 again.';
     return 'HX Unbound' + (fw.version ? ' release ' + fw.version : '') + ', with Art packs' +
-           (fw.names ? ' · built with ' + (fw.names === 'real' ? 'real' : 'Helix') + ' names' : '') + '.';
+           (fw.names ? ' · shows ' + (fw.names === 'real' ? 'real' : 'Helix') + ' names' : '') + '.';
   }
 
   function sheetView(s) {
     const c = s.connection || {}, last = c.last;
     const why = {'not-connected': 'the Floor wasn’t connected', unsupported: 'its firmware doesn’t support Art packs (check .live.json vs flashed firmware)',
-                 busy: 'HX Edit had the link', permission: 'USB access denied ([Errno 13]) — check USB permissions or close Line 6 apps', error: 'the Floor didn’t answer'};
+                 busy: 'HX Edit had the link', permission: 'USB access denied ([Errno 13]) — close HX Edit or run as Administrator', error: 'the Floor didn’t answer',
+                 // (through HX Edit's link, settings.json "linkBridge")
+                 'no-bridge-port': 'its firmware can’t share HX Edit’s link', 'bridge-busy': 'another tool was using HX Edit’s link',
+                 'bridge-gone': 'HX Edit closed during the reading'};
     return {title: 'Floor connection', items: [
       ['Floor tools', c.tools ? 'Found.' : 'Not found. Run setup.ps1 again: it puts hx-unbound-floor next to this editor.'],
       ['USB packages', c.usb ? 'Found.' : 'Missing. Run setup.ps1 again.'],
@@ -407,15 +487,16 @@
       ['Firmware’s .live.json', c.live ? 'Found.' : 'Not found. It’s the small “.live.json” file the firmware builder gave you with your firmware (its “Developer file (.live.json)”). Only sending needs it, not reading; Update your Floor asks for it.'],
       ['Floor firmware', firmwareWords(c.firmware)],
       ['Last reading', !last ? 'None yet.' : when(last.at)[0].toUpperCase() + when(last.at).slice(1) + (last.why ? ' · ' + (why[last.why] || 'it failed') + '.' : ' · the Floor answered' + (VIA[last.via] || '') + '.')],
-    ], diag: s.diag || null};
+    ]};
   }
 
   // Which chip line, from the same state
   function chipView(s, local) {
     const c = s && s.chip;
     if (!c) return null;
+    byStore = !!s.by_store;
     local = local || {};
-    if (local.applyAsk) return {tone: 'wait', lead: 'HX Edit closes for a few seconds', rest: '', actions: [{do: 'apply', label: 'Apply now'}, {do: 'cancel', label: 'Not now', ghost: true}]};
+    if (local.applyAsk) return {tone: 'wait', lead: s.bridge ? 'Through HX Edit’s link' : 'HX Edit closes for a few seconds', rest: '', actions: [{do: 'apply', label: 'Apply now'}, {do: 'cancel', label: 'Not now', ghost: true}]};
     const what = () => {
       const bits = [];
       if ((c.slots || []).length) bits.push(plural(c.slots.length, 'capture picture'));
@@ -434,17 +515,111 @@
         return {tone: 'ok', lead: '', rest: goesWords(sl).replace(/^s/, 'S').replace(' when you close HX Edit', ' when you close'),
                 actions: [{do: 'applyAsk', label: 'or now', link: true, disabled: !(s && s.can_send)}]};
       }
-      case 'behind': return {tone: 'wait', lead: 'Floor is behind', rest: ' · ' + what(), actions: [{do: 'packs', label: 'Art packs'}]};
+      case 'behind':
+        // (HX Edit shows the Floor's pictures: nothing is behind, the choice waits for a picture update)
+        if ((c.why === 'floor-ahead' || c.why === 'gear-behind') && s.follow && s.follow.follows && s.follow.follows.pictures)
+          return {tone: 'wait', lead: 'Show gear as waits', rest: ' · needs a picture update', actions: [{do: 'packs', label: 'Art packs'}]};
+        return {tone: 'wait', lead: 'Floor is behind', rest: ' · ' + what(), actions: [{do: 'packs', label: 'Art packs'}]};
       case 'stopped': return {tone: 'wait', lead: 'Send stopped', rest: '', actions: [{do: 'packs', label: 'Resume'}]};
-      case 'needs-send': return {tone: 'wait', lead: '', rest: ((c.slots || []).length ? (c.slots.length === 1 ? 'Slot ' + c.slots[0] + '’s picture' : plural(c.slots.length, 'capture') + '’ pictures') : 'A capture picture') + ' not on the Floor yet', actions: [{do: 'packs', label: 'Art packs', ghost: true}]};
+      case 'sending': return {tone: 'wait', lead: c.work === 'check' ? 'Reading your Floor' : c.work === 'apply' ? 'Putting the look on your Floor' : 'Sending to your Floor', rest: ' · in its own window'};
+      // (the live look, docs/LIVE_LOOK.md: a change goes to the Floor by itself, then is saved on it; no Apply now)
+      case 'live': return c.reading
+        ? {tone: 'wait', lead: 'Reading your Floor’s look', rest: ' · your change goes there in a moment'}
+        : c.ram === 'next-open' ? {tone: 'ok', lead: 'Saving on your Floor', rest: ' · it shows when Focus View opens'}
+        : c.ram === 'restart' ? {tone: 'wait', lead: 'Saving on your Floor', rest: ' · restart it to see the new look'}
+        : {tone: 'ok', lead: 'On your Floor', rest: ' · saving'};
+      case 'live-missing': {
+        const sl = c.slots || [];
+        return {tone: 'ok', lead: 'On your Floor', rest: ' · ' + (sl.length === 1 ? one(sl[0]) + '’s picture needs' : plural(sl.length, 'capture picture') + ' need') + ' Update your Floor',
+                actions: [{do: 'packs', label: 'Art packs', ghost: true}]};
+      }
+      case 'needs-send': if ((c.scenes || []).length) return {tone: 'wait', lead: '', rest: (c.scenes.length === 1 ? 'This background isn’t' : 'These backgrounds aren’t') + ' on your Floor yet · nothing changed there', actions: [{do: 'packs', label: 'Update your Floor', ghost: true}]};
+        return {tone: 'wait', lead: '', rest: ((c.slots || []).length ? (c.slots.length === 1 ? one(c.slots[0], true) + '’s picture' : plural(c.slots.length, 'capture') + '’ pictures') : 'A capture picture') + ' not on the Floor yet', actions: [{do: 'packs', label: 'Art packs', ghost: true}]};
+      // (look sync, stage 2: the loaded preset's look is not saved yet; "Floor up to date" would hide it, and changing only
+      // a look doesn't mark the preset changed in HX Edit. shown: the live look put it on the Floor's screen)
+      // (opens: its block looks wait for Focus View's block table, read when Focus View first draws a block)
+      case 'draft': return c.opens ? {tone: 'ok', lead: 'Shows on your Floor when Focus View opens', rest: ' · save the preset to keep it'}
+        : c.shown ? {tone: 'ok', lead: 'On your Floor', rest: ' · save the preset to keep it'}
+        : {tone: 'ok', lead: 'Only in HX Edit', rest: ' · save the preset to keep it'};
       case 'not-connected': return {tone: 'off', lead: '', rest: 'Floor not connected'};
       case 'unsupported': return {tone: 'off', lead: '', rest: 'Floor firmware without Art packs'};
       case 'never-read': return {tone: 'off', lead: '', rest: 'Floor not read yet'};
-      default: return s.restart ? {tone: 'ok', lead: 'Restart your Floor', rest: ' to see the new pictures'}
+      default: if (c.ram === 'next-open') return {tone: 'ok', lead: 'Floor up to date', rest: ' · shows when Focus View opens'};
+        if (c.ram === 'restart') return {tone: 'wait', lead: 'Saved on your Floor', rest: ' · restart it to see the new look'};
+        return s.restart ? {tone: 'ok', lead: 'Restart your Floor', rest: ' to see the new pictures'}
                                 : {tone: 'ok', lead: 'Floor up to date', rest: c.source === 'record' ? (c.from_floor ? ' · as last read' : ' · as last sent') : ''};
     }
   }
   const tabDot = s => !!(s && s.chip && ['behind', 'stopped'].includes(s.chip.key));
+  // What a Change look tab changes on the Floor (Focus Mode, the Workbench): true with the live look on (s.live, the
+  // change goes at once: docs/LIVE_LOOK.md) and off (the look goes when HX Edit closes). The defaults are the Floor's
+  // own and are kept at once. A preset's own look (its background, and its blocks' looks, which have no place on the
+  // Floor yet) belongs to the preset: with the Floor tools of look sync (s.drafts) it is kept only when the preset is
+  // saved, and s.draft says one waits. Older tools: stage 1, the preset's background is kept on the Floor at once.
+  function tabNote(scope, s) {
+    const when = s && s.live ? 'On your Floor at once.' : 'On your Floor when HX Edit closes.';
+    const drafts = !!(s && s.drafts), draft = !!(s && s.draft);
+    // A block's own look reaches the Floor only with tools and firmware that have the block table (s.blocks:
+    // floor_send.blocks_on); else it is shown here only, and the words say why.
+    if (scope === 'block' && !(s && s.blocks)) {
+      const why = 'Shown here only: your Floor’s firmware can’t show a look for one block.';
+      return drafts ? why + ' ' + (draft ? 'Save the preset to keep it.' : 'Saved with the preset.') : why;
+    }
+    if (scope === 'block') {
+      if (!drafts) return when + ' It stays there even if you don’t save the preset.';
+      if (!draft) return 'On your Floor · saved with the preset.';
+      return s.live ? 'On your Floor now · save the preset to keep it.' : 'Save the preset to keep it · on your Floor when HX Edit closes.';
+    }
+    if (scope === 'preset') {
+      if (!drafts) return when + ' It stays there even if you don’t save the preset.';
+      if (!draft) return 'Saved with the preset.';
+      return s.live ? 'On your Floor now. Save the preset to keep it.' : 'Save the preset to keep it. On your Floor when HX Edit closes.';
+    }
+    if (scope === 'defaults') return when;
+    return '';
+  }
+
+  // ---- the look panel's words (Focus Mode's and the Workbench's: one question, "Apply to", one grid) --------------
+  // A kind as the words say it: "Every amp", "The default for every reverb". key: floor_store.CATEGORY_LABELS' keys,
+  // "default" the kinds without a default of their own; label: its label there.
+  const KIND_WORDS = {'impulse response': 'IR', eq: 'EQ', dynamics: 'dynamics block', modulation: 'modulation block',
+                      pitchsynth: 'pitch/synth block', volumepan: 'volume/pan block', sendreturn: 'send/return block',
+                      input: 'input block', output: 'output block', default: 'other block'};
+  function kindWord(key, label) { return KIND_WORDS[key] || String(label || key || 'block').toLowerCase(); }
+  // The levels a look is set at: Background has the block (in this preset), the whole preset and every block of its
+  // kind; Picture has the block alone (a model's own picture is the art pack's, for every preset).
+  function lookLevels(part) { return part === 'picture' ? ['block'] : ['block', 'preset', 'kind']; }
+  const lookWords = {
+    kindWord,
+    levels: lookLevels,
+    level(level, word) { return level === 'block' ? 'This block' : level === 'preset' ? 'Whole preset' : 'Every ' + word; },
+    hint(level, part, word) {
+      if (part === 'picture') return 'Pick a picture for this block, in this preset';
+      return level === 'block' ? 'Pick a background for this block, in this preset'
+        : level === 'preset' ? 'Pick a background for every block in this preset'
+        : 'Pick the default background for every ' + word + ', in every preset';
+    },
+    // where what is shown comes from (from: 'own' | 'preset' | 'default'; a picture: 'own' | 'capture' | 'model')
+    from(from, word) {
+      return from === 'own' ? 'Set for this block only' : from === 'preset' ? 'From this preset'
+        : from === 'capture' ? 'The capture’s own picture' : from === 'model' ? 'The model’s own picture'
+        : 'The default for every ' + word;
+    },
+    follows(whole, word) { return whole ? 'Follows the preset' : 'Follows the ' + word + ' default'; },
+    clear(level, whole, word) { return level === 'block' ? (whole ? 'Follow the preset' : 'Follow the ' + word + ' default') : 'No preset background'; },
+    showing: ' · showing',
+    // The footer under the grid: what a change at this level needs from you. The chip says whether the Floor is in step;
+    // while it says the preset's look is a draft ("On your Floor · save the preset to keep it") the footer says nothing
+    // more for the levels the draft is about, so the two never say the same thing twice or disagree.
+    note(level, s) {
+      const scope = level === 'kind' ? 'defaults' : level;
+      const draftChip = !!(s && s.chip && s.chip.key === 'draft');
+      if (draftChip && (scope === 'preset' || (scope === 'block' && s.blocks))) return '';
+      return tabNote(scope, s);
+    },
+    none: 'None',
+    clearPreset: 'Clear every look in this preset',
+  };
 
   // ---- drawing -----------------------------------------------------------------------------------------------------
   function make(tag, cls, text) {
@@ -468,7 +643,7 @@
     options = options || {};
     style();
     const el = make('div', 'apk');
-    const local = {confirm: false, applyAsk: false, sheet: false, changed: false, choice: null, diagBusy: false};
+    const local = {confirm: false, applyAsk: false, sheet: false, changed: false, choice: null};
     const btn = (a, primary) => {
       const cls = options.button ? options.button + (primary ? ' pri' : '') : 'ap-btn' + (primary ? ' ap-pri' : '') + (a.ghost || primary === false ? ' ap-ghost' : '');
       const b = make('button', cls, a.label);
@@ -486,7 +661,6 @@
       if (a.do === 'send') { local.confirm = false; draw(); send('send'); return; }
       if (a.do === 'use') { local.changed = true; local.choice = a.choice; draw(); send('use', {choice: a.choice}); return; }
       if (a.do === 'artGet') { send('artGet', {variant: a.variant}); return; }
-      if (a.do === 'diagnose') { local.diagBusy = true; draw(); send('diagnose'); return; }
       send(a.do);
     }
     const api = {el, state: null};
@@ -574,27 +748,12 @@
         close.onclick = () => act({do: 'sheet'});
         h.append(make('span', 'ap-sp'), close);
         for (const [k, w] of v.sheet.items) dl.append(make('dt', '', k), make('dd', '', w));
-        const diagBox = make('div', 'ap-act');
-        diagBox.style.marginTop = '12px';
-        diagBox.append(btn({do: 'diagnose', label: local.diagBusy ? 'Checking…' : 'Diagnose & Repair (.live.json & USB)', disabled: local.diagBusy}, false));
-        sheet.append(h, dl, diagBox);
-        if (!local.diagBusy && v.sheet.diag && v.sheet.diag.message) {
-          const res = make('div', '');
-          res.style.marginTop = '8px';
-          res.style.display = 'flex';
-          res.style.alignItems = 'center';
-          res.style.gap = '10px';
-          res.style.flexWrap = 'wrap';
-          res.append(status(v.sheet.diag.ok ? 'ok' : 'wait', v.sheet.diag.message));
-          if (v.sheet.diag.needsLiveJson) res.append(btn({do: 'pickLiveJson', label: 'Select .live.json…'}, true));
-          sheet.append(res);
-        }
+        sheet.append(h, dl);
         parts.push(sheet);
       }
       el.replaceChildren(...parts);
     }
     api.set = state => {
-      local.diagBusy = false;
       if (state && api.state && state.choice !== api.state.choice) local.changed = true;
       if (state && state.choice === local.choice) local.choice = null;
       api.state = state || null; draw();
@@ -615,12 +774,13 @@
       const v = chipView(api.state, local);
       el.hidden = !v;
       if (!v) { el.replaceChildren(); el.className = 'fchip'; return; }
-      el.className = 'fchip ' + v.tone + ((v.actions || []).length ? '' : ' plain');
+      el.className = 'fchip ' + v.tone + ((v.actions || []).some(a => !(options.ownPacks && a.do === 'packs')) ? '' : ' plain');
       const words = make('span');
       if (v.lead) words.append(make('b', '', v.lead));
       if (v.rest) words.append(make('span', '', v.rest));
       const kids = [make('i'), words];
-      for (const a of v.actions || []) {
+      // (a page with its own Art packs button says no to the chip's: options.ownPacks)
+      for (const a of (v.actions || []).filter(a => !(options.ownPacks && a.do === 'packs'))) {
         const b = make('button', a.link ? 'fchip-link' : a.ghost ? 'ap-ghost' : '', a.label);
         b.disabled = !!a.disabled;
         b.onclick = () => {
@@ -639,7 +799,7 @@
     return api;
   }
 
-  const out = {packsView, chipView, tabDot, ArtPacks, FloorChip};
+  const out = {packsView, chipView, tabDot, tabNote, lookWords, ArtPacks, FloorChip};
   if (typeof window !== 'undefined') window.FloorPacks = out;
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
 })();

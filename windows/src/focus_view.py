@@ -27,6 +27,7 @@ from urllib.parse import quote
 import msgpack
 
 import capture_icons
+import floor_lite_store
 import floor_store
 
 ROOT = Path(__file__).resolve().parent
@@ -36,6 +37,85 @@ HOSTS = {'app': 'app.focus.example', 'models': 'models.focus.example', 'full': '
          'captures': 'captures.focus.example', 'capturesfull': 'capturesfull.focus.example',
          'scenes': 'scenes.focus.example', 'plates': 'plates.focus.example', 'realgear': 'realgear.focus.example'}
 NAM_ENGINES = ('HD2_AmpNAMLite', 'HD2_AmpNAMPedal', 'HD2_AmpNAMLite16', 'HD2_AmpNAMLite14')
+# The NAM A2 Full block's picker category (nam_catalog.NAM_FULL_CATEGORY) is the one "NAM " category that lists blocks, not
+# captures, so it is a list of its own here (the page's "NAM captures" row stands for the others). Only the Full is offered:
+# its engine (the "-" row of HX Edit's own list) is placed by the Floor's route, never by a pick.
+FULL_LIST = 'NAM Full'
+FULL_ENGINE = 'HD2_AmpNAMEngine'
+FULL_MODEL = 'HD2_AmpNAMA2Full'       # nam_catalog.NAM_FULL_MODEL's symbol
+# Why nothing is added on path 2 while a NAM A2 Full is on path 1: the page's own words (workbench.html FULL_LOCK_SAYS)
+FULL_LOCK_SAYS = 'Used by the NAM Full\u2019s engine: nothing else goes on path 2 while the NAM A2 Full is on path 1.'
+# Why the engine itself is not changed, moved or removed (FocusView._full_refusal): it comes and goes with the Full; one
+# left with no Full on path 1 may be removed ("Remove the unused engine")
+FULL_ENGINE_SAYS = ('The NAM Full\u2019s engine comes and goes with the NAM A2 Full on path 1: '
+                    'it cannot be changed, moved or removed on its own.')
+# (and one left with no Full on path 1: the Workbench's button for it)
+FULL_ENGINE_LEFT_SAYS = 'This is the NAM Full engine. Use \u201cRemove the unused engine\u201d to remove it.'
+# Why a block does not become a NAM A2 Full there (FocusView._full_room)
+FULL_PLACE_SAYS = 'A NAM A2 Full goes only on path 1, with path 2 empty and no other NAM A2 Full in the preset.'
+# The Lite kind beside a NAM A2 Full on path 1 (FocusView._full_beside; the Floor's rules, helix-floor/floor/fullnam_cost.py
+# PRE_DOC_FN6A with FN6b and PRE_LAYERS_BESIDE_FULL): one NAM A2 Lite, Lite 16 or Lite 14 beside the Full, never a NAM Pedal;
+# a Full only while path 1 holds no NAM Pedal and at most one Lite. The page's own words (workbench_layout.js
+# WORKBENCH_BESIDE_FULL_WORDS), with a full stop.
+VERSION_KINDS = ('HD2_AmpNAMLite', 'HD2_AmpNAMLite16', 'HD2_AmpNAMLite14', 'HD2_AmpNAMPedal')   # (the blocks the Version row switches between)
+LITE_KIND = ('HD2_AmpNAMLite', 'HD2_AmpNAMLite16', 'HD2_AmpNAMLite14', 'HD2_AmpNAMPedal')
+NAM_PEDAL = 'HD2_AmpNAMPedal'
+BESIDE_FULL_SAYS = {
+    'pedal': 'A NAM Pedal does not go beside a NAM A2 Full on path 1: use an A2 Lite, Lite 16 or Lite 14 block there.',
+    'second': 'One Lite block goes beside a NAM A2 Full on path 1, and this preset has one there already.',
+    'fullPedal': 'Not while path 1 holds a NAM Pedal block: delete it first, then add the Full.',
+    'fullOwnPedal': 'A NAM Pedal block does not become a NAM A2 Full: delete it, then add the Full.',
+    'fullLites': 'Path 1 holds two Lite blocks: a NAM A2 Full takes only one beside it, so delete one first.',
+}
+# A Floor whose capture store holds its NAM Lite captures (floor_firmware.lite_store; set by the launcher as soon as the
+# Floor answered, set_store_captures): a Lite block's capture is then a store number of a variant its kernel plays
+# (floor_store_contract.BLOCK_VARIANTS), never an IR slot; list: [(number, variant)] from the store's last whole LIST,
+# None while it is not read (then nothing is accepted for a Lite block). lite False: every other Floor, the IR slots.
+# pedal: a store that takes Pedal captures without the Lite kind (floor_firmware.pedal_store): the NAM Pedal block's Model
+# is a store number there, so a Pedal version's User IR slot is never put on it (_capture_engine); the Lite blocks keep
+# their IR slots.
+STORE_CAPTURES = {'lite': False, 'list': None, 'pedal': False, 'versions': None, 'versionFloor': False}
+
+
+def set_store_captures(lite, listed=None, *, pedal=False):
+    """lite: this launch's Floor keeps Lite captures in its store; listed: its LIST ([StoreEntry]; None: not read);
+    pedal: its store takes the Pedal without the Lite kind (floor_firmware.pedal_store)."""
+    import floor_lite_store
+    STORE_CAPTURES['lite'] = bool(lite)
+    STORE_CAPTURES['pedal'] = bool(pedal) and not lite
+    STORE_CAPTURES['list'] = None if not lite or listed is None else [
+        (entry.idx, floor_lite_store.variant_of_entry(entry.kind, entry.layers)) for entry in listed
+        if getattr(entry, 'state', 'ok') == 'ok']
+
+
+def set_version_captures(summary, version_floor=None):
+    """One amp, one number (docs/AMP-SEND.md): the versions each number holds whole in the version region, from the
+    store's last whole SUMMARY ({number: (mask, amp id)}, its `bad` the damaged places), for the Workbench's Version row
+    (checked_version). None: not a Floor with the version region, or SUMMARY not read: then no switch is accepted."""
+    import amp_version_rule
+    STORE_CAPTURES['versions'] = amp_version_rule.versions_from_summary(summary)
+    # (version_floor: the launcher says this Floor has the version region even while its SUMMARY is not read, so the
+    # Floor's rule applies and nothing falls back to the older store's checks: amp_version_rule's fail closed)
+    STORE_CAPTURES['versionFloor'] = bool(version_floor) if version_floor is not None else summary is not None
+
+
+def rule_table():
+    """The table of the Floor's version rule (amp_version_rule.table_from): what each number holds, from the last whole
+    SUMMARY and the last whole LIST; None when not read or not a version Floor."""
+    import amp_version_rule
+    return amp_version_rule.table_from(STORE_CAPTURES.get('versions'), STORE_CAPTURES.get('list'))
+
+
+# Global Settings > Snapshot Edits as Floor settings read it ('Recall', 'Discard', or None: not read), for the version
+# rule's playing snapshot (amp_version_rule.version_check); set by the launcher after each reading of the settings page
+SNAPSHOT_EDITS = {'value': None}
+
+
+def set_snapshot_edits(view):
+    import amp_version_rule
+    SNAPSHOT_EDITS['value'] = amp_version_rule.snapshot_edits_of(view)
+
+
 NAM_TINT = (0xB0, 0x70, 0xE0)          # nam_catalog.NAM_CATEGORY_COLOR: HX Edit shows NAM blocks in this colour
 # The kinds of NAM capture, as the block picker's NAM categories file them by a capture's gear (tone_view.js
 # captureGroup; the names are nam_catalog.NAM_CATEGORY_GROUPS). A gear in none of them is "NAM Other".
@@ -144,12 +224,14 @@ LOCAL_ART = {'full': (ROOT / 'helix_model_icons' / 'full', PACK / 'helix-gear-ar
              'plates': (ROOT / 'focus_backgrounds' / 'plates', PACK / 'focus-backgrounds' / 'sources')}
 
 
-def art_folders(resources, settings=None):
+def art_folders(resources, settings=None, shown=None):
     """The folders the page's pictures come from: {name: folder}. Always: the prepared copy's model pictures
     (256 px), the capture pictures (128 px) and the Floor's backgrounds (800 x 480). Larger ones when this PC has
     them (settings.json "focusArt": {"models", "captures", "scenes"}, the same as JSON in HX_EDIT_FOCUS_ART, else
     LOCAL_ART: the art pack unzipped into art/, or the checkout's own full-size renders). With "Real gear names" on, the
-    real-gear pictures this PC has (settings.json "realGearArt", nam_catalog.real_gear_art) as "realgear"."""
+    real-gear pictures this PC has (settings.json "realGearArt", nam_catalog.real_gear_art) as "realgear". shown: what HX
+    Edit shows ({"names", "pictures"}, gear_follow: the Floor's where it can follow them); its real-gear pictures, if
+    any, take the setting's place (floor_send.shown_folder)."""
     art = (settings or {}).get('focusArt') if isinstance((settings or {}).get('focusArt'), dict) else {}
     try:                                           # a test build names this PC's folders without touching settings.json
         named = json.loads(os.environ.get('HX_EDIT_FOCUS_ART') or '{}')
@@ -161,18 +243,10 @@ def art_folders(resources, settings=None):
     # an older setting may still name the 256 px flash-day set, which would show the old pictures before the re-keyed ones)
     from floor_send import full_captures
     gear_art = look.get('gearArt') if full_captures(look.get('gearArt')) else None
-    # Focus is a separate, sandboxed WebView. Use the installed 3D pack for its model URLs rather than the per-launch
-    # HX Edit copy under build/: that copy can have a higher integrity level when HX Edit is run elevated.
-    stable_models = ROOT / 'helix_model_icons' / 'hxedit'
+    # (the model pictures as the panes show them: the 3D set kept beside HX Edit's own (nam_catalog.patch_model_art),
+    # whichever set HX Edit itself shows (Classic's "Chain pictures", Reveal B12); HX Edit's own folder without it)
     gear = Path(resources) / 'icons_models_3d'
-    prepared = Path(resources)
-    try:
-        in_build = prepared.resolve().is_relative_to((ROOT / 'build').resolve())
-    except (OSError, ValueError):
-        in_build = False
-    model_folder = stable_models if in_build and stable_models.is_dir() else \
-        gear if gear.is_dir() else prepared / 'icons_models'
-    folders = {'app': ROOT, 'models': model_folder, 'captures': ROOT / 'nam_capture_icons',
+    folders = {'app': ROOT, 'models': gear if gear.is_dir() else Path(resources) / 'icons_models', 'captures': ROOT / 'nam_capture_icons',
                'scenes': ROOT / 'focus_backgrounds' / 'backgrounds'}
     for name, choices in (('full', (art.get('models'),)),
                           ('capturesfull', (art.get('captures'), gear_art)),
@@ -182,7 +256,11 @@ def art_folders(resources, settings=None):
         if found:
             folders[name] = found
     from nam_catalog import real_gear_art          # (only the settings given: a test or pane never reads this PC's)
-    real = real_gear_art(settings if isinstance(settings, dict) else {})
+    if isinstance(shown, dict):
+        from floor_send import shown_folder
+        real = shown_folder(shown.get('pictures'), settings if isinstance(settings, dict) else {})
+    else:
+        real = real_gear_art(settings if isinstance(settings, dict) else {})
     if real:
         folders['realgear'] = real
     return {name: folder for name, folder in folders.items() if Path(folder).is_dir()}
@@ -231,8 +309,14 @@ def assignment(settings=None):
 # ---- looks: one background per kind of block (the defaults), and what a preset changes ----------------------------
 # settings.json "presetLooks": {"<setlist>:<preset>": {"name": the preset's name when its look was chosen,
 #   "scene": one background for the whole preset (optional),
-#   "blocks": {<model symbol> or "slot:<capture slot>": {"scene": ..., "picture": ...}}}}
+#   "blocks": {<model symbol> or "slot:<capture slot>": {"scene": ..., "picture": ..., "default": true}},
+#   "floor": the Floor's own number for that preset, once a reading of its preset list said it (optional)}}
+# <preset> is the place in the setlist, as HX Edit's header says it; "floor" is the number the Floor keeps the preset
+# under, which stays with the preset when it is moved (floor_presets: the look goes to the Floor under it, and moves
+# to the preset's new place at the next reading).
 # The most specific choice wins: the block's own in this preset, then the preset's, then the default for its kind.
+# "default": the block keeps the default for its kind even in a preset with a background of its own (the Floor's block
+# table says so with 0xfe: hx-unbound-floor docs/PICTURE_STORE.md "The block table").
 # A block is known by its model (a NAM block by its capture slot), not by its place in the chain: the Floor can look
 # that up, and it stays with the block when the chain is rearranged.
 LOOKS_KEY = 'presetLooks'
@@ -251,32 +335,226 @@ def _block_key(key):
 
 
 def _choice(value):
-    """A block's own look as it is kept: {"scene"?, "picture"?}, each only if well formed."""
+    """A block's own look as it is kept: {"scene"? or "default"?: true, "picture"?}, each only if well formed."""
     value = value if isinstance(value, dict) else {}
     kept = {}
     if isinstance(value.get('scene'), str) and SCENE_ID.fullmatch(value['scene']):
         kept['scene'] = value['scene']
+    elif value.get('default') is True:
+        kept['default'] = True
     if isinstance(value.get('picture'), str) and PICTURE_ID.fullmatch(value['picture']):
         kept['picture'] = value['picture']
     return kept
 
 
+def _preset_key(key):
+    """"<setlist>:<preset>" as kept, or None for anything else."""
+    where = PRESET_KEY.fullmatch(key) if isinstance(key, str) else None
+    if not where or int(where[1]) > 31 or int(where[2]) > 127:
+        return None
+    return f'{int(where[1])}:{int(where[2])}'
+
+
+def _look_entry(value):
+    """One preset's look as it is kept ({name, scene?, blocks}), or None when it is malformed or says nothing."""
+    if not isinstance(value, dict):
+        return None
+    blocks = value.get('blocks') if isinstance(value.get('blocks'), dict) else {}
+    entry = {'name': str(value.get('name') or '')[:32],
+             'blocks': {block: _choice(choice) for block, choice in blocks.items() if _block_key(block) and _choice(choice)}}
+    if isinstance(value.get('scene'), str) and SCENE_ID.fullmatch(value['scene']):
+        entry['scene'] = value['scene']
+    if type(value.get('floor')) is int and 0 <= value['floor'] < 1016:     # (floor_presets.STORED_MAX)
+        entry['floor'] = value['floor']
+    return entry if 'scene' in entry or entry['blocks'] else None
+
+
 def preset_looks(settings=None):
-    """The looks chosen for presets, as settings.json keeps them; anything malformed is left out."""
+    """The looks saved with presets, as settings.json keeps them (presetLooks); anything malformed is left out. A look
+    not saved yet (the draft) is not one of them: shown_looks."""
     stored = (settings or {}).get(LOOKS_KEY)
     looks = {}
     for key, value in stored.items() if isinstance(stored, dict) else ():
-        where = PRESET_KEY.fullmatch(key) if isinstance(key, str) else None
-        if not where or int(where[1]) > 31 or int(where[2]) > 127 or not isinstance(value, dict):
-            continue
-        blocks = value.get('blocks') if isinstance(value.get('blocks'), dict) else {}
-        entry = {'name': str(value.get('name') or '')[:32],
-                 'blocks': {block: _choice(choice) for block, choice in blocks.items() if _block_key(block) and _choice(choice)}}
-        if isinstance(value.get('scene'), str) and SCENE_ID.fullmatch(value['scene']):
-            entry['scene'] = value['scene']
-        if 'scene' in entry or entry['blocks']:
-            looks[f'{int(where[1])}:{int(where[2])}'] = entry
+        key, entry = _preset_key(key), _look_entry(value)
+        if key and entry:
+            looks[key] = entry
     return looks
+
+
+# ---- look sync, stage 2: a preset's own look is a draft until the preset is saved (docs/LIVE_LOOK.md section 11) ------
+# settings.json "presetLookDraft": {"key": "<setlist>:<preset>", "look": the whole presetLooks entry as changed and not
+#   saved yet, or null (the preset's own look taken off)}; null or missing: none. One at a time: only the loaded preset's
+#   look can be changed, and loading another preset without saving it drops it. HX Edit shows it (shown_looks) and the
+#   live look puts it on the Floor's screen; the card, the close's look and Apply now use presetLooks alone. Save preset
+#   moves it into presetLooks (draft_saved); a discard, the close and the next start drop it.
+DRAFT_KEY = 'presetLookDraft'
+
+
+def look_draft(settings=None, name=DRAFT_KEY):
+    """(key, the draft's look or None) of the draft kept, or None with none. (name=PARKED_KEY: the parked one,
+    look_follow)"""
+    found = (settings or {}).get(name)
+    if not isinstance(found, dict):
+        return None
+    key = _preset_key(found.get('key'))
+    if key is None or ('look' in found and found['look'] is not None and not isinstance(found['look'], dict)):
+        return None
+    return key, _look_entry(found.get('look'))
+
+
+def shown_looks(settings=None):
+    """The looks HX Edit shows: the saved ones with the draft over its preset's."""
+    looks = preset_looks(settings)
+    draft = look_draft(settings)
+    if draft is not None:
+        key, entry = draft
+        if entry is None:
+            looks.pop(key, None)
+        else:
+            looks[key] = entry
+    return looks
+
+
+def _draft(key, entry, saved, assign, scenes, models):
+    """The draft to keep: None when it is the saved look again (nothing waits for Save preset)."""
+    tidy = lambda e: (tidy_looks({key: json.loads(json.dumps(e))}, assign, scenes, models).get(key) if e else None)
+    return None if tidy(entry) == tidy(saved) else {'key': key, 'look': entry}
+
+
+def draft_change(settings, change, preset, scenes, pictures, models):
+    """look_change with the draft (the settings.json keys to save, {} when refused): a preset's or a block's change is
+    made on what HX Edit shows and kept as the draft; a default changes the saved looks as before, and the draft follows
+    it the same way (tidy_looks)."""
+    settings = settings if isinstance(settings, dict) else {}
+    draft = look_draft(settings)
+    if isinstance(change, dict) and change.get('scope') == 'default':
+        keys = look_change(settings, change, preset, scenes, pictures, models)
+        if keys and draft is not None and draft[1] is not None:
+            key, entry = draft
+            after = {**settings, **keys}
+            moved = tidy_looks(tidy_looks({key: json.loads(json.dumps(entry))}, assignment(settings), scenes, models),
+                               assignment(after), scenes, models).get(key)
+            keys[DRAFT_KEY] = _draft(key, moved, preset_looks(after).get(key), assignment(after), scenes, models)
+        return keys
+    keys = look_change(dict(settings, **{LOOKS_KEY: shown_looks(settings)}), change, preset, scenes, pictures, models)
+    if LOOKS_KEY not in keys:
+        return {}
+    key = f"{preset['setlist']}:{preset['number']}"
+    made = {DRAFT_KEY: _draft(key, keys[LOOKS_KEY].get(key), preset_looks(settings).get(key), assignment(settings),
+                              scenes, models)}
+    # (a new draft while one is parked by HX Edit's Undo: its new mark ends what HX Edit could redo, so the parked one
+    # can't come back: look_follow)
+    if made[DRAFT_KEY] is not None and look_draft(settings, PARKED_KEY) is not None:
+        made[PARKED_KEY] = None
+    return made
+
+
+def draft_saved(settings, key, name=None):
+    """Save preset: the draft is kept with the preset saved (key: where it was saved, which Save As makes another
+    place; name: its name there). -> the settings.json keys to save ({}: no draft)."""
+    draft = look_draft(settings)
+    key = _preset_key(key)
+    if draft is None or key is None:
+        return {}
+    looks = preset_looks(settings)
+    entry = draft[1]
+    if entry is None:
+        looks.pop(key, None)
+    else:
+        looks[key] = dict(entry, name=str(name)[:32] if isinstance(name, str) and name else entry['name'])
+        if key != draft[0]:                         # (Save As: another preset, under a number of its own)
+            looks[key].pop('floor', None)
+    return {LOOKS_KEY: looks, DRAFT_KEY: None}
+
+
+LOOK_MARK_KEY = 'lookMarksPreset'
+
+
+def look_marks_on(settings):
+    """Look sync stage 2 (on by default since 2026-12-11, live try of 82b5c0a): a look change marks the preset
+    changed in HX Edit and HX Edit's Undo and Redo drive the look. settings.json "lookMarksPreset": false turns it off."""
+    return isinstance(settings, dict) and settings.get(LOOK_MARK_KEY) is not False
+
+
+def look_mark_step(before, after, state=None):
+    """Look sync (settings.json "lookMarksPreset", on unless false: look_marks_on): a look change alone leaves the
+    preset unchanged in HX Edit (Save greyed, no yellow dot: they follow its undo history), so a draft could not be
+    kept without another change. -> the focus_view.js command for a look change (the settings before and after it), or
+    None:
+    - a draft made on the loaded preset (none before, or another preset's): {"action": "markLook", key} (one empty
+      undo step, nothing written: target_binding markChanged);
+    - the draft gone (the look back to the saved one): {"action": "unmarkLook", key} (that step undone, only while
+      nothing came after it: focusLookUnmark).
+    state: the pane's view of HX Edit (its loaded preset): a mark only for the preset HX Edit has loaded."""
+    if not look_marks_on(after):
+        return None
+    was, now = look_draft(before if isinstance(before, dict) else {}), look_draft(after)
+    if now is not None and (was is None or was[0] != now[0]):
+        state = state if isinstance(state, dict) else {}
+        preset = state.get('preset') if isinstance(state.get('preset'), dict) else {}
+        if f"{preset.get('setlist')}:{preset.get('number')}" != now[0]:
+            return None
+        return {'action': 'markLook', 'key': now[0]}
+    if was is not None and now is None:
+        return {'action': 'unmarkLook', 'key': was[0]}
+    return None
+
+
+# ---- look sync: HX Edit's Undo and Redo drive the look ("lookMarksPreset", docs/LIVE_LOOK.md section 11) ----------
+# settings.json "presetLookParked": the draft as {"key", "look"} while HX Edit's Undo has taken its mark back. It is not
+# shown (shown_looks: the saved look is, on the Floor's screen too) and not saved; HX Edit's Redo of the mark brings it
+# back as the draft. A new edit (HX Edit then has nothing to redo), a new draft, a save, a discard, another preset, the
+# close and the next start drop it.
+PARKED_KEY = 'presetLookParked'
+
+
+def look_follow(settings, event, key):
+    """focus_view.js's lookFollow (what HX Edit's Undo or Redo did to the look mark of preset key) -> the settings.json
+    keys to save ({}: nothing to do):
+    - "park": the mark undone: the draft of that preset is parked (the saved look shown again);
+    - "restore": the mark redone: the parked draft is the draft again (shown again), only with no draft made since;
+    - "drop": the mark can't be redone any more: the parked draft is dropped."""
+    settings = settings if isinstance(settings, dict) else {}
+    key = _preset_key(key)
+    if not look_marks_on(settings) or key is None:
+        return {}
+    draft, parked = look_draft(settings), look_draft(settings, PARKED_KEY)
+    if event == 'park' and draft is not None and draft[0] == key:
+        return {DRAFT_KEY: None, PARKED_KEY: {'key': key, 'look': settings[DRAFT_KEY].get('look')}}
+    if event == 'restore' and parked is not None and parked[0] == key and draft is None:
+        return {DRAFT_KEY: {'key': key, 'look': settings[PARKED_KEY].get('look')}, PARKED_KEY: None}
+    if event == 'drop' and parked is not None:
+        return {PARKED_KEY: None}
+    return {}
+
+
+def draft_round(settings, payload, loaded):
+    """nam_view.js's presetRound (its look round, docs/LIVE_LOOK.md section 11) against the draft -> (the settings.json
+    keys to save, or None: nothing to do; the preset loaded now, as the launcher knows it). loaded: the preset loaded
+    before this message, as the earlier rounds said ("<setlist>:<preset>", or None: not known).
+    - "loaded" / "discard": another preset is loaded; a discard drops the draft. So does any round that says a preset
+      other than the draft's is loaded: the draft never outlives its preset.
+    - "save": the draft is kept, at the place it was saved (Save As: another place), only when the draft's preset was
+      the one loaded, as both the save ("from") and the launcher know it; a save of any other preset drops it, never
+      saving it under the wrong preset."""
+    kind = payload.get('kind') if isinstance(payload, dict) else None
+    if kind not in ('loaded', 'discard', 'save'):
+        return None, loaded
+    now = _preset_key(payload.get('to') if kind == 'discard' else payload.get('key'))
+    after = now or (None if kind == 'discard' else loaded)
+    # (a draft parked by HX Edit's Undo, look_follow: never outlives a save, a discard or its preset)
+    parked = look_draft(settings, PARKED_KEY)
+    unpark = {PARKED_KEY: None} if parked is not None and (kind != 'loaded' or (now is not None and now != parked[0])) else {}
+    draft = look_draft(settings)
+    if draft is None:
+        return unpark or None, after
+    if kind == 'save':
+        if loaded == draft[0] and payload.get('from') == draft[0]:
+            return {**draft_saved(settings, now or draft[0], payload.get('name')), **unpark}, after
+        return {DRAFT_KEY: None, **unpark}, after
+    if kind == 'discard' or (now is not None and now != draft[0]):
+        return {DRAFT_KEY: None, **unpark}, after
+    return unpark or None, after
 
 
 def _kind_scene(assign, kind, scenes):
@@ -297,6 +575,8 @@ def tidy_looks(looks, assign, scenes, models):
             kind = 'amp' if SLOT_KEY.fullmatch(block) else str((models.get(block) or {}).get('key') or '')
             if 'scene' in own and own['scene'] == (whole or _kind_scene(assign, kind, scenes)):
                 del own['scene']
+            if own.get('default') and not whole:       # (the default for its kind is what it has anyway)
+                del own['default']
             if not own:
                 del entry['blocks'][block]
         if 'scene' not in entry and not entry['blocks']:
@@ -304,7 +584,7 @@ def tidy_looks(looks, assign, scenes, models):
     return looks
 
 
-FLOOR_ASKS = ('refresh', 'send', 'apply', 'check', 'use', 'artGet', 'artStop', 'restarted', 'diagnose', 'pickLiveJson')
+FLOOR_ASKS = ('refresh', 'send', 'apply', 'check', 'use', 'artGet', 'artStop', 'restarted', 'show', 'diagnose', 'pickLiveJson')
 ART_VARIANTS = ('named', 'plain', 'captures')   # floor_send.ART_FILES (the real-gear pack with brand names, or plain), or the full-size capture pictures
 GEAR_CHOICES = ('helix-3d', 'real-3d', 'real-named', 'real-plain')     # nam_catalog.GEAR_CHOICES: Show gear as
 
@@ -313,7 +593,8 @@ def checked_floor_ask(value):
     """Floor look's Art packs tab or its chip asking (floor_packs.js, in either pane: {do, variant?, choice?}), as (do,
     argument) or None: "refresh" (its state again), "send" (Update your Floor, asked on the page first: HX Edit closes),
     "apply" (Apply now), "check" (Check the Floor again: HX Edit closes for a moment), "use" with a Show gear as choice,
-    "artGet" with the variant ("named", "plain" or "captures"), "artStop", "restarted" (Done on "Restart your Floor")."""
+    "artGet" with the variant ("named", "plain" or "captures"), "artStop", "restarted" (Done on "Restart your Floor"),
+    "show" (the running send window in front; never starts one)."""
     if not isinstance(value, dict) or value.get('do') not in FLOOR_ASKS:
         return None
     if value['do'] == 'artGet':
@@ -339,7 +620,7 @@ def look_view(settings=None):
     return {'assign': assignment(settings),
             'factory': {'default': floor_store.DEFAULT_ASSIGN['default'], 'category': dict(floor_store.DEFAULT_ASSIGN['category'])},
             'categories': [[key, label] for key, label in floor_store.CATEGORY_LABELS.items()],
-            'presets': preset_looks(settings)}
+            'presets': shown_looks(settings)}         # (a preset's look not saved yet included: HX Edit shows it)
 
 
 def look_change(settings, change, preset, scenes, pictures, models):
@@ -348,6 +629,7 @@ def look_change(settings, change, preset, scenes, pictures, models):
     preset: the loaded preset {setlist, number, name} (HX Edit's own header), which a preset's or a block's change
     must name. scenes / pictures / models: what this editor has (the catalog's), so nothing unknown is kept.
       {"scope": "block", "preset": {setlist, number}, "key": model or "slot:n", "scene": id | None}   (or "picture")
+      {"scope": "block", ..., "default": True}       the default for its kind, even in a preset with a background
       {"scope": "preset", "preset": {...}, "scene": id | None}     one background for the whole preset, or none
       {"scope": "preset", "preset": {...}, "clear": True}          back on the defaults
       {"scope": "preset", "preset": {...}, "adopt": True}          a look kept under another name here is this preset's
@@ -402,6 +684,7 @@ def look_change(settings, change, preset, scenes, pictures, models):
         if not saved or saved['name'] == name:
             return {}
         saved['name'] = name
+        saved.pop('floor', None)                       # (another preset's number: this one's comes at the next reading)
         return kept()
     if scope == 'preset' and change.get('clear') is True:
         if key not in looks:
@@ -428,7 +711,12 @@ def look_change(settings, change, preset, scenes, pictures, models):
             if change['scene'] is not None and not scene(change['scene']):
                 return {}
             touched = True
+            own.pop('default', None)
             own.pop('scene', None) if change['scene'] is None else own.update(scene=change['scene'])
+        elif change.get('default') is True:
+            touched = True
+            own.pop('scene', None)
+            own['default'] = True
         if 'picture' in change:
             if change['picture'] is not None and change['picture'] not in pictures:
                 return {}
@@ -447,19 +735,38 @@ def look_change(settings, change, preset, scenes, pictures, models):
     return kept()
 
 
-def catalog(resources, settings=None):
+def picture_symbols(resources):
+    """{HX Edit's picture file: the first model symbol that shows it} (HX_ModelCatalog.bin): a block's picture
+    "model:<file>" as the Floor's block table names it, "model:<symbol>" (floor_send.stored_blocks). {} without it."""
+    try:
+        tree = _clean(msgpack.unpackb((Path(resources) / 'HX_ModelCatalog.bin').read_bytes()))
+    except (OSError, TypeError, ValueError, msgpack.exceptions.ExtraData):
+        return {}
+    out = {}
+    for category in tree.get('categories') or []:
+        for folder in [category, *(category.get('subcategories') or [])]:
+            for entry in folder.get('models') or []:
+                if isinstance(entry, dict) and entry.get('id') and entry.get('image'):
+                    out.setdefault(str(entry['image']), str(entry['id']))
+    return out
+
+
+def catalog(resources, settings=None, shown=None, names=None):
     """Everything the page needs to draw any block of this copy of HX Edit.
 
     {"models": {symbol: {name, category, key, tint, pictures, picture, scene, params}}, "controls": {display type: rules},
      "scenes": {...}, "captures": {"pictures": [url templates with {icon}]}, "nam": [NAM engine symbols],
      "pictures": {picture id: {name, group, urls}}: every picture a block can be given in place of its own (the models'
      renders as "model:<HX Edit's picture file>", the capture pictures as "capture:<id>"),
-     "nam_kinds": [{name, gears}]: the kinds of NAM capture, in the block picker's order (the last takes the rest)}"""
+     "nam_kinds": [{name, gears}]: the kinds of NAM capture, in the block picker's order (the last takes the rest)}
+    shown: what HX Edit shows (art_folders); names: {symbol: name} over the copy's own names (nam_catalog.names_overlay:
+    the Floor's names, while HX Edit's own lists keep the copy's until its next start)."""
     resources = Path(resources)
     definitions = _clean(msgpack.unpackb((resources / 'HelixModelDefs.bin').read_bytes()))
     tree = _clean(msgpack.unpackb((resources / 'HX_ModelCatalog.bin').read_bytes()))
     controls = json.loads((resources / 'HelixControls.json').read_text(encoding='utf-8', errors='replace'))
-    folders = art_folders(resources, settings)
+    folders = art_folders(resources, settings, shown)
+    names = names if isinstance(names, dict) else {}
     from nam_catalog import real_gear_picture
     try:
         renders = json.loads((ROOT / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}
@@ -476,7 +783,7 @@ def catalog(resources, settings=None):
     listed = {}
     for category in tree.get('categories') or []:
         name = str(category.get('name') or '')
-        if name in ('Favorites', 'Connected Devices') or name.startswith('NAM '):
+        if name in ('Favorites', 'Connected Devices') or name.startswith('NAM ') and name != FULL_LIST:
             continue
         for folder in [category, *(category.get('subcategories') or [])]:
             for entry in folder.get('models') or []:
@@ -493,6 +800,8 @@ def catalog(resources, settings=None):
         nam = symbol in NAM_ENGINES
         if nam:
             label, key = 'NAM', 'amp'                     # the Floor files it under Amp: the same scene
+        elif label == FULL_LIST:
+            key = 'amp'                                   # (the Full too; its own list name, so a Full block opens on it)
         image = str(entry.get('image') or '')
         pictures = []
         render = renders.get(image) if isinstance(renders.get(image), dict) else None
@@ -505,7 +814,7 @@ def catalog(resources, settings=None):
             pictures.append(_url('models', image))        # (the stock input/output pictures are strips of glyphs)
         params = parameters(model, entry.get('params'), controls)
         used.update(p['display'] for p in params)
-        title = str(entry.get('name') or model.get('name') or symbol).strip()
+        title = str(names.get(symbol) or entry.get('name') or model.get('name') or symbol).strip()
         own = f'model:{image}' if pictures and PICTURE_ID.fullmatch(f'model:{image}') else None
         if own and not nam:
             gallery.setdefault(own, {'name': title, 'group': label, 'urls': pictures})
@@ -521,25 +830,32 @@ def catalog(resources, settings=None):
     lists = []
     for category in tree.get('categories') or []:
         name = str(category.get('name') or '')
-        if name in ('None', 'Favorites', 'Connected Devices', 'Input', 'Output', 'Split', 'Merge') or name.startswith('NAM '):
+        if name in ('None', 'Favorites', 'Connected Devices', 'Input', 'Output', 'Split', 'Merge') \
+                or name.startswith('NAM ') and name != FULL_LIST:
             continue
         shelves, seen = [], set()
         for folder in category.get('subcategories') or [category]:
-            if str(folder.get('name') or '') == 'All' and len(category.get('subcategories') or []) > 1:
+            if name == FULL_LIST:                          # (the Full is on every side: one "All" tab, not Guitar and Bass too)
+                if str(folder.get('name') or '') != 'All':
+                    continue
+            elif str(folder.get('name') or '') == 'All' and len(category.get('subcategories') or []) > 1:
                 continue
             symbols = [entry['id'] for entry in folder.get('models') or []
                        if isinstance(entry, dict) and entry.get('id') in models and entry.get('name')
-                       and not entry.get('hidden')       # HX Edit's own picker leaves these out
-                       and entry['id'] not in seen]
+                       and entry['id'] != FULL_ENGINE and entry['id'] not in seen]
             seen.update(symbols)                           # (a model listed again under Stereo is the same model)
             if symbols:
                 shelves.append({'name': str(folder.get('name') or '') if folder is not category else '', 'models': symbols})
         if shelves:
             lists.append({'name': name, 'tint': _tint(category.get('color')), 'folders': shelves})
-    nam_symbols = [s for s in NAM_ENGINES if s in models]
-    amp_group = next((g for g in lists if g['name'] == 'Amp'), None)
-    if amp_group is not None and nam_symbols and not any(f['name'] == 'NAM' for f in amp_group['folders']):
-        amp_group['folders'].append({'name': 'NAM', 'models': nam_symbols})
+    # Amp+Cab is not in the catalog file: HX Edit makes it as it loads the catalog, a copy of Amp put before it
+    # (0x3c6c50: id 10, "Amp+Cab", "A+C"), and its rows are the amps, added with their cabs (amp_cab_list).
+    amp = next((group for group in lists if group['name'] == 'Amp'), None)
+    if amp:
+        lists.insert(lists.index(amp), amp_cab_list(amp))
+        nam_symbols = [s for s in NAM_ENGINES if s in models]
+        if nam_symbols and not any(f['name'] == 'NAM' for f in amp['folders']):
+            amp['folders'].append({'name': 'NAM', 'models': nam_symbols})
     capture_pictures = [_url(host, '{icon}.png').replace('%7Bicon%7D', '{icon}')
                         for host in ('capturesfull', 'captures') if host in folders]
     try:
@@ -552,6 +868,17 @@ def catalog(resources, settings=None):
     return {'models': models, 'controls': {display: _control(controls, display) for display in sorted(used) if display},
             'scenes': known_scenes, 'captures': {'pictures': capture_pictures}, 'nam': list(NAM_ENGINES), 'lists': lists,
             'pictures': gallery, 'nam_kinds': [{'name': name, 'gears': list(gears)} for name, gears in NAM_KINDS]}
+
+
+AMP_CAB = 'Amp+Cab'
+
+
+def amp_cab_list(amp):
+    """HX Edit's Amp+Cab category from the picker's Amp list: the same amps, in the same folders (Guitar, Bass), marked
+    cab: a pick there asks for the amp with its cab (target_binding AMP_CAB_FLAG, the current cabs: its Guitar and Bass
+    sides; the Guitar+Legacy and Bass+Legacy sides HX Edit also shows are not offered)."""
+    return {'name': AMP_CAB, 'tint': list(amp['tint']), 'cab': True,
+            'folders': [{'name': folder['name'], 'models': list(folder['models'])} for folder in amp['folders']]}
 
 
 def model_loads(resources):
@@ -622,9 +949,12 @@ class FocusView:
     PAGE_NAME = PAGE
     PROFILE = 'Focus WebView'
 
-    def __init__(self, resources, *, settings=None, on_action=None, trace=None, process_factory=subprocess.Popen, exe=None):
+    def __init__(self, resources, *, settings=None, on_action=None, trace=None, process_factory=subprocess.Popen, exe=None,
+                 shown=None):
         self.resources = Path(resources)
         self.settings = settings if isinstance(settings, dict) else {}
+        self.shown = shown if isinstance(shown, dict) else None  # what HX Edit shows (gear_follow; show_gear follows the Floor)
+        self.names = {}                                          # names over the copy's own (nam_catalog.names_overlay)
         self.on_action = on_action
         self.trace = trace or (lambda value: None)
         self.process_factory = process_factory
@@ -637,6 +967,7 @@ class FocusView:
         self.bounds = None
         self.raised = True            # the pane above HX Edit's other child windows (set_raise)
         self.state = None
+        self.names_seen = None        # HX Edit's Presets list as last read in full (_keep_names)
         self.page_ready = False
         self.failed = None
         self.queue = Queue()
@@ -646,17 +977,26 @@ class FocusView:
         self.dsp = None
         self.look = look_view(self.settings)             # the defaults and every preset's look (show_look after a change)
         self.floor = None                                # floor_view: Floor look's Art packs (show_floor)
+        self.metronome = None                            # floor_metronome.Metronome.view (show_metronome); None: no tile
+        self.store = {}                                  # the capture store as the library sees it (show_store)
         self.worker = Thread(target=self._run, daemon=True)
         self.worker.start()
 
     def catalog(self):
         if self._catalog is None:
-            self._catalog = catalog(self.resources, self.settings)
+            self._catalog = catalog(self.resources, self.settings, self.shown, self.names)
         return self._catalog
 
+    def show_gear(self, shown, names=None):
+        """The gear as HX Edit now shows it (gear_follow: the Floor's names and pictures): the catalog again, drawn at once.
+        names: {symbol: name} over the copy's own (nam_catalog.names_overlay)."""
+        self.queue.put(('gear', (dict(shown) if isinstance(shown, dict) else None, dict(names) if isinstance(names, dict) else {})))
+
     def frida_options(self):
+        # (focusLiteStore: a Floor whose store holds its Lite captures, STORE_CAPTURES, set as soon as the Floor answered,
+        # before HX Edit starts: focus_view.js then takes a capture's store number up to 128; absent on every other Floor)
         return {**frida_options(self.catalog()['models']), 'focusWriteNotify': write_notify(self.settings),
-                'focusLoads': model_loads(self.resources)}
+                'focusLoads': model_loads(self.resources), **({'focusLiteStore': True} if STORE_CAPTURES['lite'] else {})}
 
     def receive(self, value):
         """A message from focus_view.js. True when it was one of this pane's."""
@@ -681,16 +1021,24 @@ class FocusView:
         """Floor look's Art packs and its one line (floor_send.FloorActions.state) for the page (floor_packs.js)."""
         self.queue.put(('floor', floor_view(state)))
 
+    def show_metronome(self, view):
+        """The loaded preset's metronome values for the page's tile (floor_metronome.Metronome.view, metronome.js); None:
+        no tile."""
+        self.queue.put(('metronome', dict(view) if isinstance(view, dict) else None))
+
     def show_look(self, settings=None):
         """The looks as settings.json has them now, to the page (after a change here or on the Floor look page)."""
         self.queue.put(('look', look_view(settings)))
 
     def changed_look(self, value, settings=None):
         """The page's Change look request as the settings.json keys to save ({}: refused): look_change, for the preset
-        HX Edit has loaded and with only the scenes, pictures and models this editor has."""
+        HX Edit has loaded and with only the scenes, pictures and models this editor has. With the Floor tools of look
+        sync (floor_send.drafts_on) a preset's own look is a draft until the preset is saved (draft_change)."""
+        import floor_send
         state = self.state if isinstance(self.state, dict) else {}
         found = self.catalog()
-        return look_change(settings, value, state.get('preset'), found['scenes'], found['pictures'], found['models'])
+        change = draft_change if floor_send.drafts_on(settings) else look_change
+        return change(settings, value, state.get('preset'), found['scenes'], found['pictures'], found['models'])
 
     def notice(self, text):
         """A line for the page to show for a moment (something asked for in the pane did not happen)."""
@@ -760,6 +1108,26 @@ class FocusView:
         if not isinstance(name, str) or not self.NAME.fullmatch(name) or name != name.rstrip() or name == names[index]:
             return None
         return {'action': 'rename', 'what': 'snapshot', 'index': index, 'name': name}
+
+    SNAPSHOT_COLORS = 12                 # HX Edit's snapshot colours: 0 Auto, 1 White ... 10 Pink, 11 Off (footswitchLED)
+
+    def checked_snapshot_color(self, value):
+        """The Workbench's colour list on a snapshot's button, as the command for focus_view.js, or None: a snapshot of
+        the loaded preset ({index, color}) and one of HX Edit's snapshot colours (its place in footswitchLED, 0 Auto),
+        not the one it has now. Only where the reading found a colour there (state snapshotColors)."""
+        state = self.state if isinstance(self.state, dict) else {}
+        names, colors = state.get('snapshots') or [], state.get('snapshotColors') or []
+        if not isinstance(value, dict):
+            return None
+        index, color = value.get('index'), value.get('color')
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < min(len(names), len(colors), 8):
+            return None
+        now = colors[index]
+        if isinstance(now, bool) or not isinstance(now, int):
+            return None
+        if isinstance(color, bool) or not isinstance(color, int) or not 0 <= color < self.SNAPSHOT_COLORS or color == now:
+            return None
+        return {'action': 'snapColor', 'index': index, 'color': color}
 
     PRESET_NAME = re.compile(r'[\x20-\x7e]{1,16}')
 
@@ -835,24 +1203,330 @@ class FocusView:
         of the chain (not an input, an output, the split or the join), and only a model HX Edit's picker offers."""
         block = self._block(value)
         symbol = value.get('symbol') if isinstance(value, dict) else None
-        if not block or not str(block.get('id', '')).startswith('block') or not isinstance(symbol, str):
+        cab = self._cab(value)
+        if not block or not str(block.get('id', '')).startswith('block') or not isinstance(symbol, str) or cab is None:
             return None
-        offered = {s for group in self.catalog()['lists'] for folder in group['folders'] for s in folder['models']}
-        if symbol not in offered or symbol == block.get('model'):
+        if symbol not in self._offered(cab) or (symbol == block.get('model') and cab == bool(block.get('cab'))):
             return None
-        return {'action': 'model', 'dsp': block['dsp'], 'id': block['id'], 'symbol': symbol}
+        if self._full_refused(block['dsp'], block=block, becomes=symbol):
+            return None
+        command = {'action': 'model', 'dsp': block['dsp'], 'id': block['id'], 'symbol': symbol}
+        return {**command, 'cab': True} if cab else command
+
+    @staticmethod
+    def _cab(value):
+        """Whether a request asks for an amp with its cab (an Amp+Cab row: cab true), False when it does not say, None
+        when what it says is not that."""
+        cab = value.get('cab', False) if isinstance(value, dict) else False
+        return cab if isinstance(cab, bool) else None
+
+    def _offered(self, cab=False):
+        """The models HX Edit's picker offers (cab: the amps of its Amp+Cab category)."""
+        return {s for group in self.catalog()['lists'] if not cab or group.get('cab')
+                for folder in group['folders'] for s in folder['models']}
+
+    # The NAM block each version of a capture plays in (floor_lite_store.VARIANT_BLOCKS, the Full left out; the pages'
+    # copies, workbench_layout WORKBENCH_VERSION_ENGINES and nam_view LITE_DROP_BLOCKS, are pinned to it by the tests)
+    VERSION_ENGINES = {variant: block for variant, block in floor_lite_store.VARIANT_BLOCKS.items() if variant != 'full'}
+
+    def _capture_engine(self, slot, engine, plays=None):
+        """The NAM engine a capture's slot is put on the chain with, or None when the pair is not one the page was shown:
+        the original's slot (state.captures) on NAM A2 Lite, or a version's verified slot (state.versionCaptures) on
+        that version's block, when this HX Edit has it. engine None: an older page's request, the original's slot."""
+        state = self.state if isinstance(self.state, dict) else {}
+        if STORE_CAPTURES['lite']:              # a Lite-store Floor: a store number of a variant the block plays
+            stored = STORE_CAPTURES['list'] or ()                     # (not read yet: nothing)
+            from floor_store_contract import BLOCK_VARIANTS
+            block = engine or self.VERSION_ENGINES['original']
+            if (isinstance(slot, bool) or not isinstance(slot, int) or block not in BLOCK_VARIANTS
+                    or (engine is not None and engine not in self.catalog()['models'])):
+                return None
+            if STORE_CAPTURES.get('versions') is not None or STORE_CAPTURES.get('versionFloor'):
+                # (a version Floor: the Floor's rule, a block's Model only an amp that has the block's version,
+                # amp_version_rule; never the lighter version a bigger block could play. plays: the block the capture
+                # ends on, as focus_view.js takes it; not read: refused, said)
+                import amp_version_rule
+                variant = self._variant(plays or block)
+                table = rule_table()
+                if table is None:
+                    self.notice(self.SNAP_NOT_READ)
+                    return None
+                if amp_version_rule.may_use(table, slot, variant):
+                    return engine or False
+                if amp_version_rule.holds(table, slot):
+                    self.notice(self.RULE_NO_VERSION.format(n=slot, name=amp_version_rule.name_of(variant)))
+                return None
+            return (engine or False) if slot in {i for i, v in stored if v in BLOCK_VARIANTS[block]} else None
+        if isinstance(slot, bool) or not isinstance(slot, int) or not 1 <= slot <= 127:
+            return None
+        if engine is None or engine == self.VERSION_ENGINES['original']:
+            on_floor = {c.get('slot') for c in state.get('captures') or [] if isinstance(c, dict)}
+            return (engine or False) if slot in on_floor else None
+        if engine not in self.VERSION_ENGINES.values() or engine not in self.catalog()['models']:
+            return None
+        if engine == self.VERSION_ENGINES['pedal'] and STORE_CAPTURES['pedal']:
+            return None                         # (a Pedal-only store: that block's Model is a store number, not slot N)
+        held = {(v.get('slot'), self.VERSION_ENGINES.get(v.get('version'))) for v in state.get('versionCaptures') or []
+                if isinstance(v, dict)}
+        return engine if (slot, engine) in held else None
 
     def checked_capture(self, value):
         """The page's request to put a capture on a block, or None: a capture that is on the Floor (by its slot), on a
-        block of the chain. A NAM block changes capture; another block becomes a NAM block with that capture."""
+        block of the chain. A NAM block changes capture; another block becomes a NAM block with that capture.
+        engine (leftovers 2026-12-04): the NAM block the capture's version plays in (_capture_engine); the block is
+        changed to it first when it is another (as Load on Floor does for a version)."""
         block = self._block(value)
         slot = value.get('slot') if isinstance(value, dict) else None
-        state = self.state if isinstance(self.state, dict) else {}
-        on_floor = {c.get('slot') for c in state.get('captures') or [] if isinstance(c, dict)}
-        if (not block or not str(block.get('id', '')).startswith('block') or isinstance(slot, bool) or not isinstance(slot, int)
-                or not 1 <= slot <= 127 or slot not in on_floor):
+        asked = value.get('engine') if isinstance(value, dict) else None
+        if not block or not str(block.get('id', '')).startswith('block'):
             return None
-        return {'action': 'capture', 'dsp': block['dsp'], 'id': block['id'], 'slot': slot}
+        # (the block it ends as, as focus_view.js takes a capture: the engine named, else a NAM block's own, else A2 Lite)
+        model = block.get('model')
+        plays = asked if isinstance(asked, str) and asked in NAM_ENGINES else model if model in NAM_ENGINES else LITE_KIND[0]
+        if model in VERSION_KINDS and plays in VERSION_KINDS and plays != model and self._version_floor():
+            # (a capture never switches a NAM Lite block's version: the Version row does, keeping every snapshot's amp)
+            self.notice(self.CAPTURE_KEEPS_VERSION.format(name=self.VERSION_NAMES[self._variant(model)]))
+            return None
+        engine = self._capture_engine(slot, asked, plays)
+        if engine is None:
+            return None
+        if model in NAM_ENGINES + (FULL_MODEL,) and plays != model and not self._rule_lets(block, plays, slot):
+            return None             # (a capture that changes a NAM block's type is a version change: the Floor's rule)
+        if self._full_refused(block['dsp'], block=block, becomes=engine or (None if block.get('model') in LITE_KIND else LITE_KIND[0])):
+            return None
+        if engine is False and STORE_CAPTURES['pedal'] and block.get('model') == self.VERSION_ENGINES['pedal']:
+            return None                 # (a Pedal-only store: a NAM Pedal block's Model is a store number, not IR slot N)
+        command = {'action': 'capture', 'dsp': block['dsp'], 'id': block['id'], 'slot': slot}
+        return {**command, 'engine': engine} if engine else command
+
+    CAPTURE_KEEPS_VERSION = ('A capture keeps this block\u2019s version ({name}). Switch the version with the Version row, '
+                             'which keeps every snapshot\u2019s amp. Nothing was changed.')
+
+    @staticmethod
+    def _version_floor():
+        return STORE_CAPTURES.get('versions') is not None or bool(STORE_CAPTURES.get('versionFloor'))
+
+    def _rule_lets(self, block, model, number):
+        """Whether the Floor's version rule lets this NAM block become `model` playing `number` now (a capture that
+        names another engine): as checked_version, with the number as the playing snapshot's amp; said when not. Only on
+        a version Floor; elsewhere the older checks stand."""
+        if not self._version_floor():
+            return True
+        import amp_version_rule
+        facts = self.rule_facts(block)
+        if facts is None:
+            self.notice(self.ASSIGN_NOT_READ)
+            return False
+        if facts['per_snapshot'] and model == FULL_MODEL:
+            self.notice(self.SNAP_FULL_VERSION)
+            return False
+        check = amp_version_rule.version_check(self._variant(model), table=rule_table(), **dict(facts, live=number))
+        if not check['ok']:
+            self.notice(check['text'] + ('' if check['text'].endswith('.') else '. Nothing was changed.'))
+        return check['ok']
+
+    # Why a Version switch is not made (checked_version), as the page's row says it
+    VERSION_NOT_READ = 'The Floor\u2019s numbers are not read yet, so the version could not be switched. Nothing was changed.'
+    VERSION_NOT_THERE = 'The {name} version is not at number {n} on the Floor. Nothing was changed.'
+    VERSION_NAMES = {'original': 'A2 Lite', 'light16': 'Lite 16', 'light14': 'Lite 14', 'pedal': 'Pedal', 'full': 'Full'}
+
+    def checked_version(self, value):
+        """The Workbench's Version row (amp_send.js): a NAM block of the chain switched to another version of the amp at
+        its number, the number kept and the type changed (the same change the Floor's knob makes), as the command for
+        focus_view.js: a capture swap whose knobs are kept in the same undo step (keep, target_binding setModelCapture).
+        Only on a Floor whose store keeps every version at a number (set_version_captures from its SUMMARY), only to a
+        version that is whole at that number (or the number's v0.10.0 file n of that kind), on a block HX Edit has, and
+        within the NAM A2 Full's rules. None (and the reason said, where there is one) for anything else."""
+        from floor_store_contract import BLOCK_VARIANTS
+        import floor_lite_store
+        versions = STORE_CAPTURES.get('versions')
+        block = self._block(value)
+        if not isinstance(value, dict) or not block or not re.fullmatch(r'block\d{1,2}', str(block.get('id', ''))):
+            return None
+        engine, slot, model = value.get('engine'), value.get('slot'), block.get('model')
+        variant = {b: v for v, b in floor_lite_store.VARIANT_BLOCKS.items()}.get(engine)
+        if (variant is None or model not in BLOCK_VARIANTS or engine == model or isinstance(slot, bool)
+                or not isinstance(slot, int) or not 1 <= slot <= 128 or engine not in (self.catalog().get('models') or {})):
+            return None
+        number = block.get('fullModel') if model == FULL_MODEL else block.get('slot')
+        if number != slot:
+            return None                 # (the number stays: a block on another number is not this switch)
+        if versions is None:
+            self.notice(self.VERSION_NOT_READ)
+            return None
+        # The Floor's rule (amp_version_rule, the owner's decisions 2 and 3): every snapshot's amp (all eight) and the min /
+        # max amps of the Model on EXP 1, EXP 2 or a footswitch must have the version; a NAM A2 Full holds one amp only
+        if self._full_refused(block['dsp'], block=block, becomes=engine):
+            return None                 # (the Full's place and company first: they do not depend on the snapshots)
+        facts = self.rule_facts(block)
+        if facts is None:
+            self.notice(self.ASSIGN_NOT_READ)
+            return None
+        if facts['per_snapshot'] and engine == FULL_MODEL:
+            self.notice(self.SNAP_FULL_VERSION)
+            return None
+        import amp_version_rule
+        check = amp_version_rule.version_check(variant, table=rule_table(), **facts)
+        if not check['ok']:
+            self.notice(check['text'] + ('' if check['text'].endswith('.') else '. Nothing was changed.'))
+            return None
+        return {'action': 'capture', 'dsp': block['dsp'], 'id': block['id'], 'slot': slot, 'engine': engine, 'keep': True}
+
+    # Amp per snapshot (snapshot_amps.js, docs/AMP-SEND.md "Amp per snapshot")
+    SNAPSHOTS = 19                       # the controller number of Snapshots (CONTROLLERS)
+    SNAP_FULL = 'A NAM A2 Full holds one amp at a time, so its amp cannot change per snapshot. Nothing was changed.'
+    SNAP_FULL_VERSION = 'Turn Amp per snapshot off first: a NAM A2 Full holds one amp at a time. Nothing was changed.'
+    SNAP_VERSION_MISSING = 'The {name} version is not on the Floor for number {numbers}. Nothing was changed.'
+    SNAP_NOT_READ = 'The Floor\u2019s numbers are not read yet, so the amp could not be set. Nothing was changed.'
+    SNAP_NOT_THERE = 'Number {n} has no {name} on the Floor. Nothing was changed.'
+    TOKEN = re.compile(r'[A-Za-z0-9-]{1,24}')
+
+    def _assign_of(self, block):
+        """The assignments the last reading has for this block (state.assign), or None."""
+        state = self.state if isinstance(self.state, dict) else {}
+        assign = state.get('assign') if isinstance(state.get('assign'), dict) else None
+        if not assign or (assign.get('dsp'), assign.get('id')) != (block.get('dsp'), block.get('id')):
+            return None
+        return assign
+
+    RULE_NO_VERSION = 'Number {n} has no {name}. Nothing was changed.'
+    ASSIGN_NOT_READ = 'This block\u2019s snapshots are not read yet, so the version could not be switched. Nothing was changed.'
+
+    def rule_facts(self, block):
+        """What the version rule needs of a block (amp_version_rule.version_check), as the last reading has it: the eight
+        snapshots' saved amps (state.assign; None where not read), whether Snapshots move the Model, the snapshot being
+        played and the block's amp now, Snapshot Edits, and the Model's controller with its min / max."""
+        state = self.state if isinstance(self.state, dict) else {}
+        assign = self._assign_of(block)
+        if assign is None:
+            return None                 # (this block's snapshots and controllers not read: nothing is judged)
+        model = (assign.get('controls') or {}).get('Index') or {}
+        amps = [((s or {}).get('values') or {}).get('Index') for s in (assign.get('snapshots') or [])[:8]]
+        playing = state.get('snapshot')
+        live = block.get('fullModel') if block.get('model') == FULL_MODEL else block.get('slot')
+        # (the Model's EXP / footswitch ends: amp numbers in HX Edit's reading, on its catalog range)
+        import amp_version_rule
+        index = next((p for p in (self.catalog()['models'].get(block.get('model')) or {}).get('params') or []
+                      if p.get('id') == 'Index'), {})
+        controllers = amp_version_rule.controllers_of(model, index.get('min'), index.get('max'))
+        return {'amps': amps, 'per_snapshot': model.get('controller') == self.SNAPSHOTS,
+                'playing': playing if isinstance(playing, int) and not isinstance(playing, bool) else None,
+                'live': live, 'snapshot_edits': SNAPSHOT_EDITS['value'], 'controllers': controllers}
+
+    def _snapshot_numbers(self, block):
+        """The amps (numbers) a NAM block plays in the preset's snapshots when its Model (Index) is snapshot-controlled,
+        as the last reading has them (state.assign); an empty set when it is not, or not read."""
+        assign = self._assign_of(block)
+        state = self.state if isinstance(self.state, dict) else {}
+        if not assign or ((assign.get('controls') or {}).get('Index') or {}).get('controller') != self.SNAPSHOTS:
+            return set()
+        count = min(len(state.get('snapshots') or []), 8)
+        found = set()
+        for snapshot in (assign.get('snapshots') or [])[:count]:
+            number = ((snapshot or {}).get('values') or {}).get('Index')
+            if isinstance(number, float) and number.is_integer():
+                number = int(number)
+            if isinstance(number, int) and not isinstance(number, bool):
+                found.add(number)
+        return found
+
+    def _number_plays(self, number, model):
+        """Whether a number holds, whole on the Floor, a version a NAM block of this model plays (the last SUMMARY, or a
+        v0.10.0 copy of that kind at file n). None when the numbers are not read."""
+        import floor_lite_store
+        if STORE_CAPTURES.get('versions') is None:
+            return None
+        variant = {b: v for v, b in floor_lite_store.VARIANT_BLOCKS.items()}.get(model)
+        # (the Floor's rule, amp_version_rule: the number holds this block's own version, in its version places or as a
+        # v0.10.0 copy at file n; never a lighter version a bigger block could play)
+        import amp_version_rule
+        return variant is not None and amp_version_rule.may_use(rule_table(), number, variant)
+
+    def checked_snap_job(self, value):
+        """Amp per snapshot (snapshot_amps.js): values of the selected block written into some of its snapshots, as the
+        command for focus_view.js (focusSnapJobStep: each snapshot recalled, written, the next; back: the snapshot that was
+        on comes back), or None. controllers {key: 0 | 19}: a control's controller set first (Snapshots or None). A step's
+        values: the Model (Index) of a NAM Lite, Lite 16, Lite 14 or Pedal block, a number that holds the version that
+        block plays (never a NAM A2 Full: said); any other control only where snapshots move it (Snapshots, after the
+        job's own controllers), checked as a knob's value is (checked_set); the block's on/off. The Model in another
+        snapshot than the one on only while snapshots move it. Nothing else is ever written."""
+        state = self.state if isinstance(self.state, dict) else {}
+        block = self._block(value)
+        if not isinstance(value, dict) or not block or not re.fullmatch(r'block\d{1,2}', str(block.get('id', ''))):
+            return None
+        selected = state.get('selected') or {}
+        assign = self._assign_of(block)
+        if (block.get('dsp'), block.get('id')) != (selected.get('dsp'), selected.get('id')) or assign is None:
+            return None
+        token, back = value.get('token'), value.get('back', False)
+        if not isinstance(token, str) or not self.TOKEN.fullmatch(token) or not isinstance(back, bool):
+            return None
+        model = block.get('model')
+        params = {p.get('id') for p in (self.catalog()['models'].get(model) or {}).get('params') or []}
+        controllers = value.get('controllers', {})
+        if not isinstance(controllers, dict) or len(controllers) > 16:
+            return None
+        for key, code in controllers.items():
+            if key not in params or isinstance(code, bool) or code not in (0, self.SNAPSHOTS):
+                return None
+        touches_model = 'Index' in controllers or any(isinstance(s, dict) and isinstance(s.get('values'), dict) and 'Index' in s['values']
+                                                      for s in value.get('steps') or [] if isinstance(value.get('steps'), list))
+        if touches_model and model == FULL_MODEL:
+            self.notice(self.SNAP_FULL)
+            return None
+        if touches_model and model not in NAM_ENGINES:
+            return None
+        now = (assign.get('controls') or {})
+        after = {key: controllers.get(key, (now.get(key) or {}).get('controller')) for key in params}
+        steps, count, seen = value.get('steps'), min(len(state.get('snapshots') or []), 8), set()
+        if not isinstance(steps, list) or len(steps) > 8:
+            return None
+        checked_steps = []
+        for step in steps:
+            snapshot = step.get('snapshot') if isinstance(step, dict) else None
+            values = step.get('values') if isinstance(step, dict) else None
+            if isinstance(snapshot, bool) or not isinstance(snapshot, int) or not 0 <= snapshot < count or snapshot in seen:
+                return None
+            if not isinstance(values, dict) or not 1 <= len(values) <= 16:
+                return None
+            seen.add(snapshot)
+            kept = {}
+            for key, new in values.items():
+                if key == 'Index':
+                    if isinstance(new, bool) or not isinstance(new, int) or not 1 <= new <= 128:
+                        return None
+                    if after.get('Index') != self.SNAPSHOTS and snapshot != state.get('snapshot'):
+                        return None                 # (one amp for every snapshot: only the snapshot that is on)
+                    plays = self._number_plays(new, model)
+                    if plays is None:
+                        self.notice(self.SNAP_NOT_READ)
+                        return None
+                    if not plays:
+                        self.notice(self.SNAP_NOT_THERE.format(n=new, name=self.VERSION_NAMES.get(self._variant(model), 'version')))
+                        return None
+                    kept[key] = new
+                elif key == '@enabled':
+                    checked = self.checked_set({'dsp': block['dsp'], 'id': block['id'], 'key': key, 'value': new, 'phase': 'single'})
+                    if not checked:
+                        return None
+                    kept[key] = checked['value']
+                else:
+                    if after.get(key) != self.SNAPSHOTS:
+                        return None                 # (a value the same in every snapshot is never rewritten here)
+                    checked = self.checked_set({'dsp': block['dsp'], 'id': block['id'], 'key': key, 'value': new, 'phase': 'single'})
+                    if not checked:
+                        return None
+                    kept[key] = checked['value']
+            checked_steps.append({'snapshot': snapshot, 'values': kept})
+        if not checked_steps and not controllers:
+            return None
+        return {'action': 'snapJob', 'dsp': block['dsp'], 'id': block['id'], 'token': token, 'controllers': dict(controllers),
+                'steps': checked_steps, 'back': back}
+
+    @staticmethod
+    def _variant(model):
+        import floor_lite_store
+        return {b: v for v, b in floor_lite_store.VARIANT_BLOCKS.items()}.get(model)
 
     def _empty(self, dsp, lane, place):
         """Whether a place of a path's lane is empty in the state the page was shown."""
@@ -877,20 +1551,106 @@ class FocusView:
         where = self._cell(value)
         if not where or not self._empty(*where):
             return None
+        if where[0] == 1 and self._full_locked():
+            self.notice(FULL_LOCK_SAYS)
+            return None
         command = {'action': 'add', 'dsp': where[0], 'lane': where[1], 'place': where[2]}
-        symbol, slot = value.get('symbol'), value.get('slot')
+        symbol, slot, cab = value.get('symbol'), value.get('slot'), self._cab(value)
+        if cab is None or (cab and (not isinstance(symbol, str) or slot is not None)):
+            return None
         if isinstance(symbol, str) and slot is None:
-            offered = {s for group in self.catalog()['lists'] for folder in group['folders'] for s in folder['models']}
-            return {**command, 'symbol': symbol} if symbol in offered else None
-        state = self.state if isinstance(self.state, dict) else {}
-        on_floor = {c.get('slot') for c in state.get('captures') or [] if isinstance(c, dict)}
+            if symbol not in self._offered(cab) or self._full_refused(where[0], becomes=symbol):
+                return None
+            return {**command, 'symbol': symbol, 'cab': True} if cab else {**command, 'symbol': symbol}
         whole = not isinstance(slot, bool) and isinstance(slot, int) and 1 <= slot <= 127
-        if symbol is None and whole and slot in on_floor:
-            return {**command, 'slot': slot}
+        # (a Lite-store Floor: a capture's store number may be 128 too; _capture_engine checks it against the store's LIST)
+        stored = STORE_CAPTURES['lite'] and not isinstance(slot, bool) and isinstance(slot, int) and 1 <= slot <= 128
+        if symbol is None and (whole or stored):
+            # (a capture: its original on NAM A2 Lite, or its default version on that version's block: _capture_engine)
+            engine = self._capture_engine(slot, value.get('engine'))
+            if engine is None or self._full_refused(where[0], becomes=engine or LITE_KIND[0]):
+                return None
+            return {**command, 'slot': slot, 'engine': engine} if engine else {**command, 'slot': slot}
+        # a NAM A2 Full with a Full of the capture store as its Model (the Captures drawer, workbench_layout workbenchFullDrop)
+        if symbol == FULL_MODEL and stored and (slot, 'full') in (STORE_CAPTURES['list'] or ()):
+            if self._full_refused(where[0], becomes=symbol) or not self._full_fits(where[0], slot):
+                return None
+            return {**command, 'symbol': symbol, 'slot': slot}
         # an IR block with one of the Floor's plain IRs (the IRs drawer)
         if symbol == self.IR_BLOCK and whole and slot in self._plain_irs():
             return {**command, 'symbol': symbol, 'slot': slot}
         return None
+
+    def _full_locked(self):
+        """Whether path 2 is the NAM A2 Full's engine's (the page's workbenchFullLock): this HX Edit has the NAM Full and
+        a NAM A2 Full block is on path 1. The Floor refuses another block on DSP 2 then (HX Edit's add gives -2)."""
+        state = self.state if isinstance(self.state, dict) else {}
+        return FULL_MODEL in (self.catalog().get('models') or {}) and any(
+            isinstance(b, dict) and b.get('dsp') == 0 and re.fullmatch(r'block\d{1,2}', str(b.get('id', '')))
+            and b.get('model') == FULL_MODEL for b in state.get('blocks') or [])
+
+    def _full_fits(self, dsp, slot):
+        """Whether a new NAM A2 Full block with store number slot as its Model may go on path dsp+1: path 1 only, on a Floor
+        whose block picker offers the Full, slot a Full in the store's last LIST, no Full in the preset yet (the Floor
+        holds one) and nothing on path 2 but the Full's engine (the Floor puts the engine there; it takes all of DSP 2)."""
+        return (dsp == 0 and FULL_MODEL in self._offered() and (slot, 'full') in (STORE_CAPTURES['list'] or ())
+                and self._full_room(dsp))
+
+    def _full_room(self, dsp, block=None):
+        """Whether a block on path dsp+1 may become a NAM A2 Full (block: the block changed, None: a new one): path 1
+        only, no other Full in the preset (the Floor holds one) and nothing on path 2 but the Full's engine."""
+        state = self.state if isinstance(self.state, dict) else {}
+        chain = [b for b in state.get('blocks') or [] if isinstance(b, dict) and str(b.get('id', '')).startswith('block')
+                 and not (block is not None and (b.get('dsp'), b.get('id')) == (block.get('dsp'), block.get('id')))]
+        return (dsp == 0 and not any(b.get('model') == FULL_MODEL for b in chain)
+                and not any(b.get('dsp') == 1 and b.get('model') != FULL_ENGINE for b in chain))
+
+    def _full_beside(self, dsp, block, becomes):
+        """Why a block on path dsp+1 may not become becomes beside a NAM A2 Full (BESIDE_FULL_SAYS), None when it may:
+        block: the block changed (None: a new one). workbench_layout.js workbenchFullBeside, the same rules and words."""
+        if dsp != 0 or (block is not None and block.get('model') == becomes):
+            return None
+        state = self.state if isinstance(self.state, dict) else {}
+        others = [b for b in state.get('blocks') or [] if isinstance(b, dict) and b.get('dsp') == 0
+                  and re.fullmatch(r'block\d{1,2}', str(b.get('id', ''))) and not (block is not None and b.get('id') == block.get('id'))]
+        lites = [b for b in others if b.get('model') in LITE_KIND]
+        if becomes == FULL_MODEL:
+            if block is not None and block.get('model') == NAM_PEDAL:
+                return BESIDE_FULL_SAYS['fullOwnPedal']
+            if any(b.get('model') == NAM_PEDAL for b in lites):
+                return BESIDE_FULL_SAYS['fullPedal']
+            return BESIDE_FULL_SAYS['fullLites'] if len(lites) > 1 else None
+        if becomes not in LITE_KIND or not any(b.get('model') == FULL_MODEL for b in others):
+            return None
+        if becomes == NAM_PEDAL:
+            return BESIDE_FULL_SAYS['pedal']
+        return BESIDE_FULL_SAYS['second'] if lites else None
+
+    def _full_refused(self, dsp, *, block=None, becomes=None, remove=False):
+        """The NAM A2 Full's rules, for every request that changes a block's model, adds, moves or removes a block (Focus
+        Mode, the Workbench and its layouts alike): True, with the words shown, when the request breaks one. dsp: the
+        path the block is (or goes) on; block: the block changed, moved or removed (None: a new one); becomes: the model
+        it is changed to (None: it keeps its own). Only on a build with the NAM Full: every other build is unchanged.
+        - the engine (HD2_AmpNAMEngine, path 2) is never changed or moved; it is removed only when no Full is on path 1
+          (the Workbench's "Remove the unused engine")
+        - nothing is added, changed or moved onto path 2 while a Full is on path 1 (_full_locked)
+        - a block becomes a NAM A2 Full only on path 1, with path 2 empty and no other Full (_full_room)
+        - beside a Full on path 1: one Lite, no NAM Pedal; a Full not beside a NAM Pedal or two Lites (_full_beside)"""
+        if FULL_MODEL not in (self.catalog().get('models') or {}):
+            return False
+        words = None
+        if block is not None and block.get('model') == FULL_ENGINE and (not remove or self._full_locked()):
+            words = FULL_ENGINE_SAYS if self._full_locked() else FULL_ENGINE_LEFT_SAYS
+        elif dsp == 1 and not remove and self._full_locked():
+            words = FULL_LOCK_SAYS
+        elif (becomes == FULL_MODEL and not (block is not None and block.get('model') == FULL_MODEL)
+              and not self._full_room(dsp, block)):
+            words = FULL_PLACE_SAYS
+        elif becomes is not None:
+            words = self._full_beside(dsp, block, becomes)
+        if words:
+            self.notice(words)
+        return bool(words)
 
     # The IR block the IRs drawer adds (HX Edit's IR 1024, the one its IR list's drag puts in the chain), and the IR
     # models whose IR a drawer's IR may replace.
@@ -916,6 +1676,8 @@ class FocusView:
         block = self._block(value)
         if not block or not str(block.get('id', '')).startswith('block'):
             return None
+        if self._full_refused(block['dsp'], block=block, remove=True):
+            return None
         return {'action': 'remove', 'dsp': block['dsp'], 'id': block['id']}
 
     def checked_move(self, value):
@@ -927,6 +1689,8 @@ class FocusView:
         to = value.get('to', block['dsp'])
         where = self._cell({**value, 'dsp': to}) if isinstance(to, int) and not isinstance(to, bool) else None
         if not where or not self._empty(*where) or (where[0] == block['dsp'] and (where[1], where[2]) == (block.get('path'), block.get('position'))):
+            return None
+        if self._full_refused(where[0], block=block):
             return None
         command = {'action': 'move', 'dsp': block['dsp'], 'id': block['id'], 'lane': where[1], 'place': where[2]}
         return {**command, 'to': to} if to != block['dsp'] else command
@@ -964,7 +1728,8 @@ class FocusView:
     def checked_assign(self, value):
         """The Bypass and controllers tab's request, as the command for focus_view.js, or None: a block's footswitch
         (its number 1-12, LED colour 0-11 of HX Edit's list, a label of up to 16 plain characters, latching or
-        momentary) or one of its controls' controller (EXP Pedal 1, EXP Pedal 2, Snapshots) and range (0-1)."""
+        momentary) or one of its controls' controller (EXP Pedal 1, EXP Pedal 2, Snapshots) and range (0-1; a capture's
+        or an IR's number: that number)."""
         block = self._block(value)
         if not block or not isinstance(value, dict):
             return None
@@ -986,12 +1751,19 @@ class FocusView:
         if not isinstance(key, str) or key not in {p.get('id') for p in model.get('params') or []}:
             return None
         command['key'] = key
+        if field == 'controller' and key == 'Index' and new == self.SNAPSHOTS and block.get('model') == FULL_MODEL:
+            self.notice(self.SNAP_FULL)                 # (Amp per snapshot: a NAM A2 Full holds one amp at a time)
+            return None
         if field == 'controller':
             return {**command, 'value': new} if whole and new in self.CONTROLLERS else None
         if field == 'cc':                                                       # a control's CC number on MIDI CC
             return {**command, 'value': new} if whole and 0 <= new <= 127 else None
         if field in ('min', 'max'):
             number = isinstance(new, (int, float)) and not isinstance(new, bool)
+            if key == 'Index':                          # (a capture's or an IR's number: the ends are numbers, not 0-1)
+                own = next((p for p in model.get('params') or [] if p.get('id') == key), {})
+                return {**command, 'value': float(new)} if (whole or (number and float(new).is_integer())) and (
+                    own.get('min') is not None and own.get('max') is not None and own['min'] <= new <= own['max']) else None
             return {**command, 'value': float(new)} if number and 0.0 <= new <= 1.0 else None
         return None
 
@@ -1089,6 +1861,9 @@ class FocusView:
             return {**command, 'value': bool(new)} if model.get('bypass') and isinstance(new, bool) else None
         if key == 'Index' and block.get('model') in NAM_ENGINES:
             return None                                                          # a capture is chosen from the list
+        if (key == 'Index' and block.get('model') == FULL_MODEL and STORE_CAPTURES['lite'] and not isinstance(new, bool)
+                and not any(new == n for n, v in STORE_CAPTURES['list'] or () if v == 'full')):
+            return None              # (a Lite-store Floor: the Full's Model is a Full of the store's last LIST, as _full_fits)
         for p in model['params']:
             sync = p.get('sync') or {}
             if key == sync.get('switch'):
@@ -1158,13 +1933,63 @@ class FocusView:
         if self.page_ready and self.state is not None:
             self._write('P', {'type': 'state', 'state': self.state})
 
+    def shown_dsp(self):
+        """The DSP figures the pages draw (Workbench, Classic+, Rig on stage, Focus Mode): the meter's reading (self.dsp,
+        kept as read for dsp_costs' measuring), except path 2 while a NAM A2 Full is on path 1 (_full_locked). The Floor
+        inserts the Full's engine there itself and HX Edit's figure for path 2 stays 0 until it reads the chain again
+        (trace 2026-12-13 18:28:48: [1.0, 0.0] after a Full add; the Floor's own meter showed path 2 at 100%): the engine
+        takes all of DSP 2, so path 2 is shown all used. Every other build and reading is passed on as it is."""
+        views = self.dsp
+        if not isinstance(views, list) or len(views) < 2 or not self._full_locked():
+            return views
+        two = views[1]
+        number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        if not isinstance(two, dict) or not number(two.get('used')) or not number(two.get('budget')) or two['used'] >= two['budget']:
+            return views
+        budget = two['budget']
+        return [views[0], {**two, 'used': budget, 'load': round(budget + 15, 1), 'level': 'red', 'engine': True}] + list(views[2:])
+
     def _show_dsp(self):
-        if self.page_ready and self.dsp is not None:
-            self._write('P', {'type': 'dsp', 'dsp': self.dsp})
+        shown = self.shown_dsp()
+        self._dsp_sent = shown
+        if self.page_ready and shown is not None:
+            self._write('P', {'type': 'dsp', 'dsp': shown})
 
     def _show_look(self):
         if self.page_ready and self.look is not None:
             self._write('P', {'type': 'look', 'look': self.look})
+
+    def _keep_names(self, state):
+        """HX Edit's Presets list as last read in full (the state's "presets": one name per place of the loaded preset's
+        setlist) -> names_seen {"setlist", "presets"}. Kept while a reading has none (the loaded preset's name changed and
+        its row not yet, around a save): the launcher checks a save or a rename against it (floor_presets.note_name)."""
+        preset = state.get('preset') if isinstance(state, dict) else None
+        names = state.get('presets') if isinstance(state, dict) else None
+        setlist = preset.get('setlist') if isinstance(preset, dict) else None
+        if type(setlist) is int and isinstance(names, list) and len(names) == 128:
+            self.names_seen = {'setlist': setlist, 'presets': list(names)}
+
+    # What of the NAM library (workbench.library_view) the page needs to name, picture and offer the store's captures
+    # as the Workbench does (workbench_layout.js workbenchStoreCaptures, workbenchFullOnBlock, workbenchStoreEngine)
+    STORE_ROW_KEYS = ('id', 'name', 'icon', 'gear', 'floorModels')
+
+    def show_store(self, view):
+        """The NAM library's view (workbench.library_view) as the store's captures for the page: its storeSlots, each
+        row's name, picture and store numbers, and the blocks each Lite variant plays in (floorStore.variants)."""
+        view = view if isinstance(view, dict) else {}
+        floor = view.get('floorStore') if isinstance(view.get('floorStore'), dict) else {}
+        self.queue.put(('store', {
+            'storeSlots': view.get('storeSlots') if isinstance(view.get('storeSlots'), dict) else None,
+            'rows': [{key: row.get(key) for key in self.STORE_ROW_KEYS if key in row}
+                     for row in view.get('rows') or () if isinstance(row, dict)],
+            'variants': floor.get('variants') if isinstance(floor.get('variants'), dict) else None}))
+
+    def _show_store(self):
+        # (whether this Floor's capture store holds its NAM captures, STORE_CAPTURES: a NAM block's Model is then a store
+        # number, so the page never offers a User IR slot's capture for it; and what the store holds, show_store)
+        if self.page_ready:
+            self._write('P', {'type': 'store', 'store': {**(getattr(self, 'store', None) or {}), 'lite': bool(STORE_CAPTURES['lite']),
+                                                         'pedal': bool(STORE_CAPTURES['pedal'])}})
 
     def _handle(self, kind, value):
         if kind == 'raise':
@@ -1175,6 +2000,7 @@ class FocusView:
             if value:
                 self.failed = None
             self._place()
+            self._show_store()
             self._show_state()
         elif kind == 'bounds':
             window, bounds = value
@@ -1191,17 +2017,32 @@ class FocusView:
             self._place()
         elif kind == 'state':
             self.state = self.with_pictures(value)
+            self._keep_names(value)
             self._show_state()
+            if self.dsp is not None and self.shown_dsp() != getattr(self, '_dsp_sent', None):
+                self._show_dsp()                         # (a Full came or went on path 1: path 2's figure with it, shown_dsp)
         elif kind == 'dsp':
             self.dsp = value
             self._show_dsp()
         elif kind == 'look':
             self.look = value
             self._show_look()
+        elif kind == 'store':
+            self.store = value
+            self._show_store()
+        elif kind == 'gear':
+            self.shown, self.names = value
+            self._catalog = None
+            if self.page_ready:
+                self._write('P', {'type': 'catalog', 'catalog': self.catalog()})
         elif kind == 'floor':
             self.floor = value
             if self.page_ready:
                 self._write('P', {'type': 'floor', 'floor': value})
+        elif kind == 'metronome':
+            self.metronome = value
+            if self.page_ready:
+                self._write('P', {'type': 'metronome', 'metronome': value})
         elif kind == 'load':
             if self.on and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 127:
                 self._act('load', value)
@@ -1222,8 +2063,11 @@ class FocusView:
                 self.page_ready = True
                 self._write('P', {'type': 'catalog', 'catalog': self.catalog()})
                 self._show_look()
+                self._show_store()
                 if getattr(self, 'floor', None) is not None:
                     self._write('P', {'type': 'floor', 'floor': self.floor})
+                if getattr(self, 'metronome', None) is not None:
+                    self._write('P', {'type': 'metronome', 'metronome': self.metronome})
                 self._place()
                 self._show_state()
                 self._show_dsp()

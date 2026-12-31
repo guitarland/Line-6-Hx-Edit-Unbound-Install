@@ -38,6 +38,15 @@ NAM_PEDAL_MODEL = ('HD2_AmpNAMPedal', 768, 'NAM Pedal', 7.5)    # the firmware's
 # LT's Lite 20 is not on the Floor.
 NAM_LITE16_MODEL = NAM_LAYER_MODELS[1]
 NAM_LITE14_MODEL = NAM_LAYER_MODELS[2]
+# The HX Unbound Floor's NAM A2 Full build (hx-unbound-floor): two more blocks, the Full (preset id 383, cost 100) and
+# its engine (517, 7500, shown as "-": a Model knob of 3..5 that the firmware's route sets itself). PROVISIONAL: the
+# Full has Lite's knobs, its Model is the capture store's number 1..128; what HX Edit does with the two blocks (the
+# placement, its DSP sum, the engine's tile in the NAM folder) is only known from running it on a Floor, not a fact here.
+NAM_FULL_MODEL = ('HD2_AmpNAMA2Full', 383, 'NAM A2 Full', 1.0)
+NAM_ENGINE_MODEL = ('HD2_AmpNAMEngine', 517, '-', 75.0)
+NAM_ENGINE_MODEL_RANGE = (3, 5, 4)       # min, max, default of the engine's one knob
+NAM_FULL_KNOB = 'integer_slider\0'        # their Model knob: a plain whole number (Lite's, ir_select, shows IR slot names)
+NAM_FULL_CATEGORY = ('NAM Full', 'FX_HX_Category_NAM_Other.png')   # with --nam-category: the Full as a plain row on All / Guitar / Bass (the engine on All only)
 HX_NAM_ID = 555
 HX_NAM_SYMBOL = 'HD2_DistNAMLite'
 DEVICE_IDS = (0x00210004, 0x00210001)  # Helix LT and Helix Floor
@@ -153,10 +162,59 @@ def real_gear_picture(folder, render):
     return picture if picture.is_file() else None
 
 
-def model_names(custom_path):
-    """The names to show instead of HX Edit's own: the real gear names when chosen, and on top of them the player's own
-    file (read_custom_names), which wins for the models it lists."""
-    return {**(read_names(REAL_NAMES) if real_names_on() else {}), **read_custom_names(custom_path)}
+def model_names(custom_path, real=None):
+    """The names to show instead of HX Edit's own: the real gear names when chosen (real: True / False; None: the "Real
+    gear names" setting), and on top of them the player's own file (read_custom_names), which wins for the models it
+    lists."""
+    real = real_names_on() if real is None else real
+    return {**(read_names(REAL_NAMES) if real else {}), **read_custom_names(custom_path)}
+
+
+# What names a prepared copy holds (res/gear-names.json, name_copy): {"names": "real" | "helix", "stock": {symbol: HX
+# Edit's own name}} for the models the real gear names renamed, so the Workbench and Focus Mode can show the other names
+# when the Floor's differ, without a new copy (names_overlay). HX Edit's own lists change only at its next start.
+NAMES_RECORD = 'gear-names.json'
+
+
+def name_copy(resources, real, custom_path=None):
+    """HX Edit's model names in a prepared copy: the real gear names when real, the player's own (custom-names.csv) on
+    top; kept in res/gear-names.json. Returns the record."""
+    resources = Path(resources)
+    real_names = read_names(REAL_NAMES) if real else {}
+    custom = read_custom_names(custom_path or ROOT / 'custom-names.csv')
+    names = {**real_names, **custom}
+    before = rename_stock_models(resources, names) if names else {}
+    record = {'names': 'real' if real else 'helix',
+              'stock': {symbol.rstrip('\0'): name.rstrip('\0') for symbol, name in before.items()
+                        if symbol in real_names and symbol not in custom}}
+    (resources / NAMES_RECORD).write_text(json.dumps(record, indent=1) + '\n', encoding='utf-8')
+    return record
+
+
+def copy_names(resources):
+    """The names a prepared copy holds: "real" or "helix" (res/gear-names.json; a copy without one: "helix")."""
+    try:
+        record = json.loads((Path(resources) / NAMES_RECORD).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return 'helix'
+    return record.get('names') if isinstance(record, dict) and record.get('names') in ('real', 'helix') else 'helix'
+
+
+def names_overlay(resources, names, custom_path=None):
+    """{symbol: name} the Workbench and Focus Mode put over the copy's own names so they show `names` ("real" or "helix")
+    while HX Edit's own lists keep the copy's until its next start; {} when the copy already holds them. The player's own
+    names (custom-names.csv) always stay."""
+    try:
+        record = json.loads((Path(resources) / NAMES_RECORD).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        record = {'names': 'helix', 'stock': {}}
+    if not isinstance(record, dict) or names not in ('real', 'helix') or record.get('names', 'helix') == names:
+        return {}
+    if names == 'helix':
+        stock = record.get('stock')
+        return dict(stock) if isinstance(stock, dict) else {}
+    custom = read_custom_names(custom_path or ROOT / 'custom-names.csv')
+    return {symbol.rstrip('\0'): name.rstrip('\0') for symbol, name in read_names(REAL_NAMES).items() if symbol not in custom}
 
 
 def read_custom_names(default_path):
@@ -189,21 +247,29 @@ def read_names(path):
 
 
 def rename_stock_models(resources, names):
+    """Renames the models in a copy's model files; returns {symbol: its name before} for the ones it renamed (the block
+    list's name where it has one, as the Workbench and Focus Mode show it)."""
+    resources = Path(resources)
     definitions_path = resources / 'HelixModelDefs.bin'
     catalog_path = resources / 'HX_ModelCatalog.bin'
     definitions = msgpack.unpackb(definitions_path.read_bytes())
     catalog = msgpack.unpackb(catalog_path.read_bytes())
+    before = {}
     for model in definitions:
         symbol = model['symbolicID\0']
         if symbol in names:
+            before[symbol] = model.get('name\0', symbol)
             model['name\0'] = names[symbol]
     for category in catalog['categories\0']:
         for folder in [category, *category.get('subcategories\0', [])]:
             for model in folder.get('models\0', []):
                 if 'name\0' in model and model['id\0'] in names:
+                    if model['name\0'] != names[model['id\0']]:
+                        before[model['id\0']] = model['name\0']
                     model['name\0'] = names[model['id\0']]
     definitions_path.write_bytes(msgpack.packb(definitions, use_single_float=True))
     catalog_path.write_bytes(msgpack.packb(catalog, use_single_float=True))
+    return before
 
 
 def nam_pedal():
@@ -216,11 +282,16 @@ def nam_layers():
 
 
 def patch_catalog(resources, layers=False, pedal=False, *, nam_load=None, pedal_load=None, lite16_load=None,
-                  lite14_load=None):
+                  lite14_load=None, full_load=None, engine_load=None, lite_store=False, pedal_store=False):
     """Add the NAM blocks to HX Edit's catalog. nam_load / pedal_load: the firmware's costs / 100 (the Floor's
     profile, floor_firmware.py); None keeps the defaults (36.0, 36.5 with the LT's layers, the pedal's 7.5).
     lite16_load: the Floor's NAM Lite 16 block at this load (its cost / 100); None: no such block (layers=True, the
-    LT's three lighter blocks, has its own). lite14_load: the same for NAM Lite 14."""
+    LT's three lighter blocks, has its own). lite14_load: the same for NAM Lite 14. full_load / engine_load (both given,
+    or neither): the NAM A2 Full block (383) and its engine (517) at this load (the Floor's cost / 100); None: no such
+    blocks, and the catalog is exactly what it was without this parameter. lite_store: the Floor keeps its NAM Lite
+    captures in its capture store (floor_firmware.lite_store): the Lite blocks' Model knob is then the store's number, a
+    plain whole number as the Full's (NAM_FULL_KNOB), not an IR slot (HX Edit would show IR names for it). pedal_store:
+    the store takes Pedal captures but not Lite ones (floor_firmware.pedal_store): the NAM Pedal block's Model knob only."""
     symbols_path = resources / 'Helix.sym'
     definitions_path = resources / 'HelixModelDefs.bin'
     catalog_path = resources / 'HX_ModelCatalog.bin'
@@ -255,12 +326,29 @@ def patch_catalog(resources, layers=False, pedal=False, *, nam_load=None, pedal_
     blocks += [NAM_LITE16_MODEL[:3] + (lite16_load,)] if lite16_load is not None and not layers else []
     blocks += [NAM_LITE14_MODEL[:3] + (lite14_load,)] if lite14_load is not None and not layers else []
     blocks += [NAM_PEDAL_MODEL[:3] + (NAM_PEDAL_MODEL[3] if pedal_load is None else pedal_load,)] if pedal else []
+    own_params = {}                          # a block with knobs of its own: its symbol -> its parameters
+    if lite_store:
+        number = {**slot, 'displayType\0': NAM_FULL_KNOB}     # Model is the capture store's number, not an IR slot
+        for symbol, *_ in blocks:
+            own_params[symbol] = [number] + parameters[1:]
+    elif pedal_store and pedal:
+        number = {**slot, 'displayType\0': NAM_FULL_KNOB}     # (the Pedal's Model only: the Lite blocks keep IR slots)
+        own_params[NAM_PEDAL_MODEL[0]] = [number] + parameters[1:]
+    if full_load is not None and engine_load is not None:
+        low, high, default = NAM_ENGINE_MODEL_RANGE
+        number = {**slot, 'displayType\0': NAM_FULL_KNOB}     # Model is the capture store's number, not an IR slot
+        own_params[NAM_FULL_MODEL[0]] = [number] + parameters[1:]
+        own_params[NAM_ENGINE_MODEL[0]] = [{**number, 'min\0': low, 'max\0': high, 'default\0': default}]
+        blocks += [NAM_FULL_MODEL[:3] + (full_load,), NAM_ENGINE_MODEL[:3] + (engine_load,)]
     for symbol, sym_id, name, load in blocks:
         if sym_id != NAM_ID and not symbols[sym_id]['symbol'].startswith(('Helix', 'HD2_MikeFiller')):
             raise ValueError(f'Unexpected HX Edit symbol table at model ID {sym_id}.')
-        symbols[sym_id] = {'symbol': symbol, 'parameters': [p['symbolicID\0'].rstrip('\0') for p in parameters]}
+        knobs = own_params.get(symbol, parameters)
+        symbols[sym_id] = {'symbol': symbol, 'parameters': [p['symbolicID\0'].rstrip('\0') for p in knobs]}
         block = copy.deepcopy(model)
         block.update({'name\0': nul(name), 'symbolicID\0': nul(symbol), 'load\0': load})
+        if symbol in own_params:
+            block['params\0'] = copy.deepcopy(knobs) + [amp_params['@enabled\0'], amp_params['@bypassvolume\0']]
         definitions.append(block)
 
     catalog = msgpack.unpackb(catalog_path.read_bytes())
@@ -272,7 +360,7 @@ def patch_catalog(resources, layers=False, pedal=False, *, nam_load=None, pedal_
         'id\0': nul(symbol),
         'name\0': nul(name),
         'image\0': tile['image\0'],
-        'params\0': [{p['symbolicID\0']: p['name\0']} for p in parameters],
+        'params\0': [{p['symbolicID\0']: p['name\0']} for p in own_params.get(symbol, parameters)],
     } for symbol, _, name, _ in blocks]})
 
     symbols_path.write_text(json.dumps(symbols, indent=2) + '\n', encoding='utf-8')
@@ -553,7 +641,7 @@ def patch_nam_category(resources):
     took a full row and highlighted on hover). The list is laid out as:
 
         None, Favorites, Distortion ... Looper     stock, unchanged; a thin line under Looper
-        NAM Amp / NAM Amp + cab / NAM Pedal / NAM Other
+        NAM Amp / NAM Amp + cab / NAM Pedal / NAM Other / NAM Full (only for a Floor with the NAM A2 Full)
 
     Every NAM category has All, Guitar and Bass sides (the dropdown HX Edit's own Amp has), and
     stock Amp and Preamp get an All side first. Each side holds the NAM A2 Lite block row, tagged by
@@ -571,6 +659,9 @@ def patch_nam_category(resources):
     folder = next(folder for folder in amp['subcategories\0'] if folder['name\0'] == 'NAM\0')
     models = folder['models\0']
     amp['subcategories\0'].remove(folder)
+    full_ids = [nul(NAM_FULL_MODEL[0]), nul(NAM_ENGINE_MODEL[0])]
+    full_rows = [row for row in models if row['id\0'] in full_ids]      # (only a Floor that has the Full)
+    models = [row for row in models if row['id\0'] not in full_ids]     # not capture rows: no NAM category lists them
 
     icons = resources / 'icons_category'
     for _, name in NAM_CATEGORY_GROUPS:
@@ -601,6 +692,18 @@ def patch_nam_category(resources):
              'models\0': nam_category_rows(index + len(NAM_CATEGORY_GROUPS) * position, rows)}
             for position, (side, ident) in enumerate(PICKER_SIDES)]
         section.append(category)
+    full_only = [row for row in full_rows if row['id\0'] == nul(NAM_FULL_MODEL[0])]
+    engine_only = [row for row in full_rows if row['id\0'] == nul(NAM_ENGINE_MODEL[0])]
+    if full_only:        # the Full: one category of its own, plain rows (no capture row hangs under it), on every side
+        # The engine's "-" row is on the All side only (every preset with a Full holds the engine, so HX Edit needs its row to
+        # draw and inspect it; HX Edit cannot add it (the Floor's route does), and the Workbench's list never offers it).
+        name, icon = NAM_FULL_CATEGORY
+        shutil.copyfile(NAM_CATEGORY_ICONS / icon, icons / icon)
+        section.append({'id\0': identifier + len(NAM_CATEGORY_GROUPS) + 1, 'name\0': nul(name), 'shortName\0': 'NAM\0',
+                        'image\0': nul(icon), 'color\0': nul(NAM_CATEGORY_COLOR),
+                        'subcategories\0': [{'name\0': nul(side), 'id\0': ident,
+                                             'models\0': copy.deepcopy(full_only + (engine_only if position == 0 else []))}
+                                            for position, (side, ident) in enumerate(PICKER_SIDES)]})
     categories[after_stock:after_stock] = section
     # HX Edit's own Amp and Preamp: an All side first, listing every model of their subcategories.
     for category in categories:
@@ -774,26 +877,31 @@ def load_settings():
     return settings if isinstance(settings, dict) else {}
 
 
+# settings.json is read, changed and written again from more than one thread (the pages' handlers): one change at a
+# time, and never a half-written file, since load_settings reads a file it cannot parse as {} and the next write would
+# then drop every other setting (layout, pins, Level offsets).
 SETTINGS_LOCK = threading.RLock()
 
 
 def write_settings(settings):
+    """Write the whole of settings.json through a temporary file in its folder and a replace, so a reader sees the old
+    file or the new one, never a part. Call it with SETTINGS_LOCK held."""
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix='settings-', suffix='.tmp', dir=SETTINGS.parent)
+    fd, temp = tempfile.mkstemp(prefix='settings-', suffix='.tmp', dir=SETTINGS.parent)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as file:
             file.write(json.dumps(settings, indent=2) + '\n')
         for attempt in range(5):
             try:
-                os.replace(temporary, SETTINGS)
+                os.replace(temp, SETTINGS)
                 return
-            except PermissionError:
+            except PermissionError:        # (Windows: another reader has the file open for a moment)
                 if attempt == 4:
                     raise
                 time.sleep(0.02)
     finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
+        if os.path.exists(temp):
+            os.remove(temp)
 
 
 def save_setting(key, value):
@@ -827,8 +935,25 @@ def patch_sidebar(resources, width):
     tree.write(librarian, encoding='utf-8')
 
 
-def prepare_copy(working_directory, scan_error=False, *, hx_nam=None, floor=None):
-    """floor: a floor_firmware.FloorFirmware for a Floor launch (its blocks and costs, recorded in res)."""
+def floor_catalog_loads(floor):
+    """patch_catalog's per-block loads for a Floor's own profile (its costs / 100): a block the Floor does not list is None.
+    The NAM A2 Full (383) and its engine (517) only when the Floor's answer lists both."""
+    both = floor.full and floor.engine
+    import floor_firmware
+    loads = dict(nam_load=floor.nam_load, pedal_load=floor.pedal_load,
+                 lite16_load=floor.lite16_load if floor.lite16 else None,
+                 lite14_load=floor.lite14_load if floor.lite14 else None,
+                 full_load=floor.full_cost / 100 if both else None, engine_load=floor.engine_cost / 100 if both else None)
+    if floor_firmware.lite_store(floor):        # (only then: every other Floor's catalog is exactly as before)
+        loads['lite_store'] = True
+    elif floor_firmware.pedal_store(floor):     # (a store that takes Pedal captures, not Lite ones: the Pedal's knob)
+        loads['pedal_store'] = True
+    return loads
+
+
+def prepare_copy(working_directory, scan_error=False, *, hx_nam=None, floor=None, names=True):
+    """floor: a floor_firmware.FloorFirmware for a Floor launch (its blocks and costs, recorded in res). names: False
+    leaves the model names to the caller (name_copy: the launcher names them once it knows the Floor's, gear_follow)."""
     baseline = ROOT / 'build' / 'HX Edit'
     if not (baseline / 'HX Edit.exe').is_file():
         program_files = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'))
@@ -847,16 +972,14 @@ def prepare_copy(working_directory, scan_error=False, *, hx_nam=None, floor=None
     resources = destination / 'res'
     if floor is not None:
         import floor_firmware
-        patch_catalog(resources, False, floor.pedal, nam_load=floor.nam_load, pedal_load=floor.pedal_load,
-                      lite16_load=floor.lite16_load if floor.lite16 else None,
-                      lite14_load=floor.lite14_load if floor.lite14 else None)
+        patch_catalog(resources, False, floor.pedal, **floor_catalog_loads(floor))
         floor_firmware.record(resources, floor)
     else:
         patch_catalog(resources, nam_layers(), nam_pedal())
     if hx_nam:
         patch_hx_catalog(resources, hx_nam)
-    if names := model_names(ROOT / 'custom-names.csv'):
-        rename_stock_models(resources, names)
+    if names:
+        name_copy(resources, real_names_on())
     patch_library(resources, scan_error)
     patch_sidebar(resources, sidebar_width())
     return exe

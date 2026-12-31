@@ -69,14 +69,15 @@ class RenameTests(unittest.TestCase):
 
     def test_the_launcher_sends_the_checked_rename_to_the_script_and_the_script_writes_the_edit_buffer(self):
         source = launcher()
-        self.assertIn("'snapValue', 'splitType', 'ir', 'rename'", source)
+        self.assertIn("'snapValue', 'snapJob', 'splitType', 'ir', 'rename'", source)
         self.assertIn("'rename': view.checked_rename,", source)
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("value.action === 'rename' && value.what === 'snapshot' && Number.isInteger(value.index)", script)
         self.assertIn('/^[\\x20-\\x7e]{1,10}$/.test(value.name)', script)
         self.assertIn('targetBinding.renameSnapshot(editor, command.index, command.name);', script)
         # (a failure says so in the pane, as for any other change of the chain)
-        self.assertIn("'redo', 'ir', 'undo', 'rename'].includes(command.action)) send({type: 'dspNotice'", script)
+        self.assertIn("'redo', 'ir', 'undo', 'rename', 'snapColor'];", script[script.index('const FOCUS_CHANGE_ACTIONS = '):])
+        self.assertIn("return FOCUS_CHANGE_ACTIONS.includes(command.action) ? 'HX Edit did not make that change.' : null;", script)
 
     def test_the_name_boxes_are_the_mock_ups(self):
         source = page()
@@ -564,7 +565,7 @@ class LiveCheckFixTests(unittest.TestCase):
         # was then treated as not ours after 12 s.
         from nam_convert import ascii_name
         self.assertEqual(ascii_name('LA-2A Classic – Medium'), 'LA-2A Classic - Medium')
-        self.assertEqual(ascii_name('Café “Big” — Amp…'), 'Caf "Big" - Amp...')
+        self.assertEqual(ascii_name('Café “Big” — Amp…'), 'Cafe "Big" - Amp...')   # accents dropped since 2026-12-04
         self.assertEqual(ascii_name('☃☃'), 'Preview')
         convert = (ROOT / 'nam_convert.py').read_text(encoding='utf-8')
         self.assertIn("name = ascii_name(source.stem)[:IR_NAME_LIMIT - len(tag)].rstrip(' .') + tag + '.wav'", convert)
@@ -582,7 +583,8 @@ class LiveCheckFixTests(unittest.TestCase):
 
     def test_f_the_dimmed_floor_buttons_say_why(self):
         source = page()
-        self.assertIn("'Put on the Floor and Preview work on the NAM block selected in the chain. Select one there (Back to the chain), then come back.'", source)
+        # (the Floor's own words for the Put: the store's on a Floor that has one, else the ones from before it)
+        self.assertIn("(storeShown() ? 'Put on Floor as Lite (IR slot)' : 'Put on the Floor') + ' and Preview work on the NAM block selected in the chain. Select one there (Back to the chain), then come back.'", source)
 
 
 class PreviewEndTests(unittest.TestCase):
@@ -687,7 +689,7 @@ class SaveDuringPreviewTests(unittest.TestCase):
           const stickyNote = words => notes.push(words), toast = words => toasts.push(words), drawBar = () => {};
           const setInterval = () => 0, setTimeout = (f, ms) => timers.push(f);
           let state = {preset: {setlist: 3, number: 32, name: 'x'}, undoAt: 1, previewing: true, previewEnded: null};
-          let floorStatus = {trial: 4, text: ''}, toneTray = null, savedMark = {key: '', at: null}, renameAsked = null;
+          let floorStatus = {trial: 4, text: ''}, toneTray = null, savedMark = {key: '', at: null}, renameAsked = null, saveAsked = null; const SAVE_CONFIRM_MS = 8000;
           const presetWord = () => state.preset.setlist + ':' + state.preset.number, pendingHere = () => null;
           const SAVE_WAIT_MS = 2000; let followed = 0;
         '''
@@ -741,6 +743,36 @@ class SaveDuringPreviewTests(unittest.TestCase):
         self.assertEqual(result['asked'], [])
         self.assertEqual(result['followed'], 0)
         self.assertIn('Not saved. A preview is playing from slot 128', result['notes'][0])
+
+    def test_the_dot_goes_when_the_save_is_confirmed_not_when_it_is_asked_for(self):
+        start = '''
+          floorStatus = null; state.previewing = false; state.changed = true; savedMark = {key: '3:32', at: 0};
+          let noted = 0; const noteUnsaved = () => noted++;
+          savePreset();
+        '''
+        result = self.run_page(start)
+        self.assertEqual((result['asked'], result['savedMark']), ([['save', None]], {'key': '3:32', 'at': 0}))
+        late = self.run_page(start + 'timers[0]();')                  # never confirmed: said so, and the dot stays
+        self.assertEqual(late['savedMark'], {'key': '3:32', 'at': 0})
+        self.assertIn('has not confirmed the Save', late['notes'][0])
+        done = self.run_page(start + 'saveAsked = null; timers[0]();')
+        self.assertEqual(done['notes'], [])
+        nothing = self.run_page(start + 'state.changed = false; timers[0]();')      # HX Edit holds nothing changed
+        self.assertEqual((nothing['notes'], nothing['savedMark']), ([], {'key': '3:32', 'at': 1}))
+        other = self.run_page(start + "state.preset.number = 33; timers[0]();")
+        self.assertEqual((other['notes'], other['savedMark']), ([], {'key': '3:32', 'at': 0}))
+
+    def test_what_confirms_a_save(self):
+        call = lambda *a: run_js(['workbench_layout.js'], 'workbenchSavedMark(' + ', '.join(map(json.dumps, a)) + ')')
+        mark, asked = {'key': 'a', 'at': 0}, {'key': 'a', 'was': True}
+        saved = {'key': 'a', 'at': 3, 'n': 2}
+        self.assertEqual(call(mark, 'a', 3, saved, 1, None, False), {'mark': {'key': 'a', 'at': 3}, 'done': True})    # HX Edit's own
+        self.assertEqual(call(mark, 'a', 4, saved, 1, asked, True)['mark'], {'key': 'a', 'at': 3})     # an edit since: still a dot
+        self.assertEqual(call(mark, 'a', 3, saved, 2, asked, True), {'mark': mark, 'done': False})     # an older save
+        self.assertEqual(call(mark, 'a', 3, None, 0, asked, False), {'mark': {'key': 'a', 'at': 3}, 'done': True})
+        self.assertEqual(call(mark, 'a', 3, None, 0, {'key': 'a', 'was': False}, False), {'mark': mark, 'done': False})
+        self.assertEqual(call(mark, 'a', 3, None, 0, None, False), {'mark': mark, 'done': False})      # no Save asked for
+        self.assertEqual(call(mark, 'b', 3, saved, 1, asked, False), {'mark': mark, 'done': True})     # another preset
 
     def test_every_save_of_the_page_goes_through_the_gate(self):
         source = page()

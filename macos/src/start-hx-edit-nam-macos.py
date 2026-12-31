@@ -19,13 +19,21 @@ from prepare_editor_macos import EDITOR_BINARY, prepare_editor, run
 
 
 ROOT = Path(__file__).resolve().parent
-CONVERTER = next(
-    (p / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for p in (ROOT, ROOT.parent, ROOT.parent.parent)
-     if (p / 'helix-lt-nam' / 'tools' / 'nam2ir.py').exists()),
-    ROOT.parent / 'helix-lt-nam' / 'tools' / 'nam2ir.py',
-)
+CONVERTER = ROOT / 'helix-lt-nam' / 'tools' / 'nam2ir.py'
 TITLE = 'HX Edit Unbound'
-APP_SUPPORT = Path.home() / 'Library' / 'Application Support' / 'HX Edit NAM'
+APP_SUPPORT = Path.home() / 'Library' / 'Application Support' / TITLE
+# The Floor's firmware profile for this launch (floor_firmware), when a launch learns it: this launcher does not ask the
+# Floor yet, so it stays None and HX Edit's IR import works as before.
+FLOOR_SEEN = None
+
+
+def refuse_floor_store_import(floor, files):
+    """A .nam through HX Edit's own IR import (dropped on its IR list or chosen in its import dialog: nam_macos.js
+    "convert") on a Floor whose store holds its Lite captures is refused before anything is converted, with what to do
+    instead (floor_firmware.refuse_store_import, the same words as on Windows). floor None: nothing to refuse."""
+    if floor is not None:
+        import floor_firmware
+        floor_firmware.refuse_store_import(floor, files)
 
 
 def dialog(text, confirm=False):
@@ -127,14 +135,10 @@ def run_editor(editor, workspace, profiles, scan_failed):
             f"{source}\n{tone}\ninstallToneMac(installNamMac({json.dumps(profiles)}, {json.dumps(scan_failed)}));\n"
             "send({type: 'ready'});"
         )
-        from tone_preview import KEY_FILE
-        legacy_key_file = APP_SUPPORT / 'tone3000-publishable-key'
-        if not KEY_FILE.is_file() and legacy_key_file.is_file():
+        key = os.environ.get('T3K_PUBLISHABLE_KEY', '').strip()
+        if not key:
             try:
-                legacy_value = legacy_key_file.read_text(encoding='utf-8').strip()
-                if legacy_value.startswith('t3k_pub_') and not any(c.isspace() for c in legacy_value):
-                    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
-                    KEY_FILE.write_text(legacy_value, encoding='utf-8')
+                key = (APP_SUPPORT / 'tone3000-publishable-key').read_text(encoding='utf-8').strip()
             except OSError:
                 pass
 
@@ -142,7 +146,7 @@ def run_editor(editor, workspace, profiles, scan_failed):
             return MacToneBrowser(script, preview.session, window, bounds, disconnected)
 
         preview = TonePreview(script, workspace, CONVERTER, detached, lambda text, _: dialog(text),
-                              browser_factory=make_browser)
+                              browser_factory=make_browser, client_id=key)
 
         def receive(event, _data):
             if event['type'] == 'error':
@@ -165,6 +169,7 @@ def run_editor(editor, workspace, profiles, scan_failed):
             elif kind in {'convert', 'validateImport', 'stageTone'}:
                 try:
                     if kind == 'convert':
+                        refuse_floor_store_import(FLOOR_SEEN, payload['files'])
                         result = {'files': convert_batch(payload['files'], workspace, CONVERTER)}
                     elif kind == 'stageTone':
                         staged = stage_tone_import(payload['file'], workspace, audition=payload['audition'])
@@ -206,7 +211,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lt-nam', action='store_true', help='Confirm the Helix has the NAM firmware.')
     parser.add_argument('--hx-nam', choices=HX_NAM_DEVICES, help='Confirm the device runs NAM A2 Lite on preset ID 555.')
-    parser.add_argument('--floor-reference', action='store_true', help='Run in safe Floor reference mode.')
     parser.add_argument('--hx-edit-source', type=Path, help='Local HX Edit 3.82 app, PKG or DMG')
     args = parser.parse_args()
     if not (args.lt_nam or args.hx_nam) and not dialog(

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest import mock
 
 import msgpack
 
@@ -74,8 +75,7 @@ def resources(folder):
         {'name': 'Delay', 'id': 5, 'color': '0x00CC00', 'subcategories': [
             {'name': 'All', 'models': [{'id': 'HD2_DelayTest', 'name': 'Test Delay', 'image': 'FX_Delay.png', 'params': DELAY_ORDER}]},
             {'name': 'Mono', 'models': [{'id': 'HD2_DelayTest', 'name': 'Test Delay', 'image': 'FX_Delay.png', 'params': DELAY_ORDER},
-                                        {'id': 'HD2_DelayOther', 'name': 'Other Delay', 'image': 'FX_Delay.png', 'params': []},
-                                        {'id': 'HD2_DelayHidden', 'name': 'Hidden Delay', 'image': 'FX_Delay.png', 'hidden': True, 'params': []}]},
+                                        {'id': 'HD2_DelayOther', 'name': 'Other Delay', 'image': 'FX_Delay.png', 'params': []}]},
             {'name': 'Stereo', 'models': [{'id': 'HD2_DelayTest', 'use_subcategory': 4}, {'id': 'HD2_DelayOther', 'name': 'Other Delay'},
                                           {'id': 'HD2_DelayWide', 'name': 'Wide Delay', 'image': 'FX_Delay.png', 'params': []}]}]},
         {'name': 'Input', 'id': 18, 'color': '0x989898', 'models': [{'id': 'HD2_In', 'name': 'Input', 'image': 'icon-inputs_%18.png', 'params': []}]},
@@ -83,8 +83,7 @@ def resources(folder):
             {'name': 'All', 'models': [{'id': 'HD2_AmpNAMLite', 'name': 'NAM A2 Lite  ', 'image': 'X.png', 'params': [{'Index': 'Model'}]}]}]}]}
     definitions = [DELAY, NAM, {'symbolicID': 'HD2_In', 'name': 'Input', 'params': []},
                    {'symbolicID': 'HD2_DelayOther', 'name': 'Other Delay', 'load': 30.0, 'params': []},
-                   {'symbolicID': 'HD2_DelayWide', 'name': 'Wide Delay', 'load': 4.5, 'params': []},
-                   {'symbolicID': 'HD2_DelayHidden', 'name': 'Hidden Delay', 'params': []}]
+                   {'symbolicID': 'HD2_DelayWide', 'name': 'Wide Delay', 'load': 4.5, 'params': []}]
     (res / 'HelixModelDefs.bin').write_bytes(msgpack.packb(nul(definitions), use_single_float=True))
     (res / 'HX_ModelCatalog.bin').write_bytes(msgpack.packb(nul(tree), use_single_float=True))
     (res / 'HelixControls.json').write_text(json.dumps(CONTROLS), encoding='utf-8')
@@ -168,12 +167,48 @@ class CatalogTests(unittest.TestCase):
         lists = focus_view.catalog(self.res, {})['lists']
         self.assertEqual([group['name'] for group in lists], ['Delay'])           # no Input, no NAM category: those are not models to pick
         self.assertEqual(lists[0]['tint'], [0, 204, 0])
-        # "All" repeats the folders beside it; a model listed again under Stereo is the same model; a hidden one is never offered.
+        # "All" repeats the folders beside it; a model listed again under Stereo is the same model.
         self.assertEqual(lists[0]['folders'], [{'name': 'Mono', 'models': ['HD2_DelayTest', 'HD2_DelayOther']},
                                                {'name': 'Stereo', 'models': ['HD2_DelayWide']}])
         self.assertEqual(focus_view.model_loads(self.res), {'HD2_DelayOther': 30.0, 'HD2_DelayWide': 4.5})
         # (the lists must not disturb the pictures' addresses: a capture's picture comes from these)
         self.assertEqual(focus_view.catalog(self.res, {})['captures']['pictures'], ['https://captures.focus.example/{icon}.png'])
+
+    def with_full(self):
+        """This copy's files as a Floor with the NAM A2 Full gets them under --nam-category (nam_catalog.patch_nam_category):
+        the Full as a plain row of a "NAM Full" category on All / Guitar / Bass, the engine's "-" row on All only."""
+        tree = msgpack.unpackb((self.res / 'HX_ModelCatalog.bin').read_bytes())
+        rows = [{'id': 'HD2_AmpNAMA2Full', 'name': 'NAM A2 Full', 'image': 'X.png', 'params': [{'Index': 'Model'}]},
+                {'id': 'HD2_AmpNAMEngine', 'name': '-', 'image': 'X.png', 'params': [{'Index': 'Model'}]}]
+        tree[nul('categories')].append(nul({'name': 'NAM Full', 'id': 29, 'color': '0xB070E0',
+                                            'subcategories': [{'name': name, 'id': ident, 'models': rows if name == 'All' else rows[:1]}   # (the engine's row on All only, as nam_catalog has it)
+                              for name, ident in (('All', 99), ('Guitar', 1), ('Bass', 2))]}))
+        (self.res / 'HX_ModelCatalog.bin').write_bytes(msgpack.packb(tree, use_single_float=True))
+        definitions = msgpack.unpackb((self.res / 'HelixModelDefs.bin').read_bytes())
+        definitions += [nul({'symbolicID': 'HD2_AmpNAMA2Full', 'name': 'NAM A2 Full', 'load': 1.0, 'params': []}),
+                        nul({'symbolicID': 'HD2_AmpNAMEngine', 'name': '-', 'load': 75.0, 'params': []})]
+        (self.res / 'HelixModelDefs.bin').write_bytes(msgpack.packb(definitions, use_single_float=True))
+
+    def test_the_nam_a2_full_is_a_list_of_the_picker_the_engine_and_the_capture_categories_are_not(self):
+        # (the default Workbench layout's picker is built from these lists: with the Full in none of them it could not be picked)
+        self.with_full()
+        catalog = focus_view.catalog(self.res, {})
+        lists = catalog['lists']
+        self.assertEqual([group['name'] for group in lists], ['Delay', 'NAM Full'])      # NAM Amp (captures) stays out
+        full = lists[1]
+        self.assertEqual(full['tint'], [0xB0, 0x70, 0xE0])
+        self.assertEqual(full['folders'], [{'name': 'All', 'models': ['HD2_AmpNAMA2Full']}])   # the engine is never offered
+        model = catalog['models']['HD2_AmpNAMA2Full']
+        self.assertEqual((model['name'], model['category'], model['key'], model['tint']),
+                         ('NAM A2 Full', 'NAM Full', 'amp', [0xB0, 0x70, 0xE0]))
+        self.assertNotIn('HD2_AmpNAMA2Full', catalog['nam'])                              # a block, not a capture engine
+
+    def test_a_pick_of_the_full_is_offered_only_with_the_full_in_the_catalog(self):
+        offered = lambda: {s for g in focus_view.catalog(self.res, {})['lists'] for f in g['folders'] for s in f['models']}
+        self.assertNotIn('HD2_AmpNAMA2Full', offered())
+        self.with_full()
+        self.assertIn('HD2_AmpNAMA2Full', offered())
+        self.assertNotIn('HD2_AmpNAMEngine', offered())
 
     def test_the_stock_input_strip_is_never_a_picture(self):
         self.assertEqual(focus_view.catalog(self.res, {})['models']['HD2_In']['pictures'], [])
@@ -208,22 +243,6 @@ class CatalogTests(unittest.TestCase):
                              (pack / 'helix-gear-art' / 'full', pack / 'nam-gear-art' / 'full', pack / 'focus-backgrounds' / 'sources'))
             self.assertEqual(focus_view.art_folders(self.res, {'focusArt': {'models': str(named)}})['full'], named)  # a named folder wins
         self.assertEqual(focus_view.PACK, ROOT.parent / 'art')
-
-    def test_a_prepared_copy_uses_installed_model_art_for_the_focus_webview(self):
-        from unittest.mock import patch
-        checkout = Path(self.folder.name, 'checkout')
-        prepared = checkout / 'build' / 'nam-test'
-        res = resources(prepared)
-        (res / 'icons_models_3d').mkdir()
-        (res / 'icons_models_3d' / 'FX_Delay.png').write_bytes(b'prepared copy')
-        stable = checkout / 'helix_model_icons' / 'hxedit'
-        stable.mkdir(parents=True)
-        (stable / 'FX_Delay.png').write_bytes(b'installed pack')
-        with patch.object(focus_view, 'ROOT', checkout), patch.object(focus_view, 'LOCAL_ART', {}):
-            folders = focus_view.art_folders(res, {})
-            self.assertEqual(folders['models'], stable)
-            delay = focus_view.catalog(res, {})['models']['HD2_DelayTest']
-            self.assertEqual(delay['pictures'], ['https://models.focus.example/FX_Delay.png'])
 
     def test_an_old_small_capture_folder_setting_does_not_hide_the_full_size_pictures(self):
         import capture_icons
@@ -496,6 +515,11 @@ class PaneDriverTests(unittest.TestCase):
                          ['DSP 1 has no room for that model (80 of 75).', 'Preset 006 did not load.'])
 
     def test_the_page_gets_the_looks_and_a_change_is_checked_for_the_loaded_preset(self):
+        # (Floor tools before look sync's two looks: a preset's look is kept at once, stage 1; drafts: test_look_draft)
+        import floor_send
+        patch = mock.patch.object(floor_send, 'drafts_on', return_value=False)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.view.set_on(True)
         self.view.receive({'type': 'focusBounds', 'window': 4242, 'bounds': {'x': 0, 'y': 0, 'w': 1920, 'h': 954}})
         self.assertTrue(self.wait(lambda: self.panes))
@@ -526,9 +550,10 @@ class PaneDriverTests(unittest.TestCase):
         time.sleep(.1)
         self.assertEqual(self.lines('P'), [])                           # nothing before the page has loaded
         self.panes[0].say({'type': 'ready'})
-        self.assertTrue(self.wait(lambda: len(self.lines('P')) >= 3))
-        first, looks, second = self.lines('P')[:3]
+        self.assertTrue(self.wait(lambda: len(self.lines('P')) >= 4))
+        first, looks, stored, second = self.lines('P')[:4]
         self.assertEqual(first['type'], 'catalog')
+        self.assertEqual(stored['type'], 'store')                       # (whether the store holds the captures: before the state)
         self.assertIn('HD2_DelayTest', first['catalog']['models'])
         self.assertEqual(looks['type'], 'look')                         # the looks come before the first state is drawn
         self.assertEqual(second, {'type': 'state', 'state': {'blocks': [], 'selected': None, 'values': {}}})
@@ -760,7 +785,7 @@ class ScriptTests(unittest.TestCase):
         for write in ('write', 'selectRow', 'clearSelection', 'appendRow', 'postMessage'):   # reading only
             self.assertNotIn(write, names)
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
-        load = script[script.index("} else if (command.action === 'preset') {"):script.index("} else if (['add', 'remove', 'move', 'moveSplit', 'route', 'endpoint', 'assign', 'snapValue', 'splitType', 'redo', 'ir', 'undo', 'rename'].includes(command.action)) change(command);")]
+        load = script[script.index("} else if (command.action === 'preset') {"):script.index("} else if (['add', 'remove', 'move', 'moveSplit', 'route', 'endpoint', 'assign', 'snapValue', 'snapJob', 'splitType', 'redo', 'ir', 'undo', 'rename', 'snapColor'].includes(command.action)) change(command);")]
         self.assertLess(load.index("endDrag('a preset change')"), load.index("send({type: 'focusPreset', number: command.number})"))
         self.assertNotIn('targetBinding', load)                                      # nothing is written to load it
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
@@ -772,39 +797,42 @@ class ScriptTests(unittest.TestCase):
 
     def test_change_look_asks_the_launcher_which_keeps_it_and_sends_the_looks_back(self):
         page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
-        for piece in ("ask('look', {scope: 'block', preset: presetRef(), key, ...more})", "ask('look', {scope: 'preset', preset: presetRef(), scene: name})",
-                      "ask('look', {scope: 'default', category: key, scene: name})", "ask('lookSave')", "message.type === 'look'",
+        for piece in ("ask('look', {scope: 'block', preset: presetRef(), key, ...more})",
+                      "ask('look', {scope: 'preset', preset: presetRef(), scene: name})",
+                      "ask('look', {scope: 'default', category: kind.key, scene: name})", "message.type === 'look'",
                       "const blockKey = block => isNam(block) && Number.isInteger(block.slot) ? 'slot:' + block.slot : block.model;",
                       "return kept && kept.name === (state.preset.name || '') ? kept : null;",
                       "showScene(sceneOf(block).name); showGear(block);"):
             self.assertIn(piece, page)
-        look = page[page.index('// ---- Change look: this block'):page.index('// ---- the top bar: preset, snapshot')]
+        look = page[page.index('// ---- Change look: the selected block'):page.index('// ---- the top bar: preset, snapshot')]
         # its button sits in the bar beside Floor preview, and is lit only while the panel is open
         views = page[page.index('<div class="views">'):page.index('<nav class="chain"')]
         self.assertLess(views.index('id="lookButton" aria-pressed="false"'), views.index('id="floorToggle"'))
         self.assertNotIn('class="tools"', page)
-        # a default that has been changed is marked as on the Floor look page: a dot on its row, its starting background outlined
-        for piece in ("const changed = !!usable(starting) && now !== starting;", "el('button', changed ? 'changed' : '')",
-                      "cell.classList.add('start');", ".scenes button.start { outline: 2px dashed #8a8a8a; outline-offset: 1px; }",
-                      ".cats > button.changed span:first-child::after"):
+        # look panel v2 (Nick, 2026-12-12): one question, one grid. Background | Picture, then "Apply to" one level (this
+        # block, the whole preset, every block of its kind), each with its value, the one the Floor shows marked; the
+        # grid sets the value at that level; its first tile clears it. No tabs: one Art packs button in the header.
+        for piece in ("const levels = LW.levels(lookPart);", "b.setAttribute('aria-pressed', lookLevel === level);",
+                      "if (shown) name.append(el('i', 'dot'));", "if (shown) line.append(el('span', 'showing', LW.showing));",
+                      "sceneGrid(ownScene, name => change({scene: name}), {none: LW.clear('block', whole, word)})",
+                      "{none: LW.clear('preset')}", "if (lookLevel === 'preset' && mine && Object.keys(mine.blocks || {}).length) {"):
+            self.assertIn(piece, look)
+        for piece in ('<div class="status"><span id="lookChip"></span><button id="lookPacks">Art packs</button></div>',
+                      "FloorPacks.FloorChip(floorAsk, {ownPacks: true})",
+                      "if (blockAt !== lookLevelAt) { lookLevelAt = blockAt; lookLevel = 'block'; }"):
             self.assertIn(piece, page)
-        # the same dot on what is not at its default elsewhere: a block of the preset, the preset's own background, a block's two choices, a tab
-        for piece in (".cats > button.changed span:first-child::after, .blocks button.changed b::after, .parts button.changed b::after {",
-                      "(from.from !== 'default' ? ' changed' : '')", "el('button', whole ? 'changed' : '')",
-                      # under the name, the kind alone
-                      "el('small', '', kindOf(item) || 'Block')",
-                      # the tag beside a block's background speaks for the background alone
-                      "el('span', 'tag ' + from.from, from.from === 'own' ? 'Its own' : from.from === 'preset' ? 'Preset' : 'Default')",
-                      "tag.title = 'Its background: '"):
-            self.assertIn(piece, page)
+        for gone in ('role="tablist"', "source('preset'", 'Use for the whole preset', 'Put this preset back on the defaults', 'background comes from'):
+            self.assertNotIn(gone, page)
+        # the grid's chosen tile is outlined; the old "start" tag is not used by the look panel
+        self.assertIn(".scenes button.cur { box-shadow: 0 0 0 2px #fff; }", page)
         self.assertNotIn('.scope button.changed', page)                               # not on the tabs (the owner: a dot too many)
         # a picture of its own is not said in words in the preset's list (the owner: confusing); the picture itself shows it
         self.assertNotIn('Own picture', page)
         self.assertNotIn('small.pictured', page)
         # a background of its own that is the one the block would have anyway is not "its own"
         self.assertIn("if (own && own !== under) return {name: own, from: 'own'};", page)
-        # a row left open closes when its tab is left
-        self.assertIn("tab.onclick = () => { lookTab = tab.dataset.tab; lookKind = null; drawLook(true); };", page)
+        # the one Art packs button opens Art packs in the panel, and takes you back
+        self.assertIn("$('lookPacks').onclick = () => { lookTab = lookTab === 'packs' ? 'block' : 'packs'; lookKind = null; drawLook(true); };", page)
         # a NAM block's big line is its capture's name, the model the small one under it
         for piece in ("title.classList.toggle('named', !!taken);", ".title.named .capture { order: 2;", ".title.named .model { order: 3;"):
             self.assertIn(piece, page)
@@ -821,10 +849,14 @@ class ScriptTests(unittest.TestCase):
         self.assertNotIn('look.presets[', look)                                      # the panel never edits the looks itself
         self.assertNotIn('localStorage', page)
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        for piece in ('changed = focus.changed_look(value, nam_catalog.load_settings())', 'nam_catalog.save_setting(key, kept)',
-                      'focus.show_look(nam_catalog.load_settings())', 'Thread(target=focus_look_save, daemon=True).start()',
-                      "floor_store.write_for(library, FloorMemory(library.folder),"):
+        for piece in ('changed = focus.changed_look(value, before)', 'nam_catalog.save_setting(key, kept)',
+                      'focus.show_look(nam_catalog.load_settings())'):
             self.assertIn(piece, launcher)
+        # look sync stage 1: no "Save for the Floor" (it wrote floor-store.json, which nothing in HX Edit reads); each tab
+        # says what it changes on the Floor (floor_packs.js tabNote), with the live look on or off
+        for gone in ("ask('lookSave')", 'Save for the Floor', 'focus_look_save', 'floor_store.write_for'):
+            self.assertNotIn(gone, page + launcher)
+        self.assertIn("function lookNote() { $('lookNote').textContent = lookTab === 'packs' ? '' : FloorPacks.lookWords.note(lookLevel, floorNow); }", page)
 
     def test_hx_edits_toolbar_steps_aside_and_undo_is_hx_edits_own(self):
         helper = (ROOT / 'NamLibrary.cs').read_text(encoding='utf-8')
@@ -842,7 +874,10 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("editorEntry(editor, 0xe0, 0x514bb0, 'redo')", binding)
         self.assertIn("editorEntry(editor, 0xe4, 0x504630, 'can-undo-redo')", binding)
         self.assertIn('if (shift) keybd_event(0x10, 0, 0, UIntPtr.Zero);', pane)
-        self.assertNotIn('Ctrl+Y', pane + (ROOT / 'focus_view.html').read_text(encoding='utf-8'))
+        # (the Redo button names HX Edit's own key; Ctrl+Y redoes too since 2026-12-13, the page's redoKey and focus_view.js
+        # focusRedoKey, but is not its label)
+        self.assertNotIn('Ctrl+Y', pane)
+        self.assertIn('title="Redo (Ctrl+Shift+Z)"', (ROOT / 'focus_view.html').read_text(encoding='utf-8'))
         page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
         for piece in ("ask('undo')", "ask('redo')", "ask('snapshot', index)"):
             self.assertIn(piece, page)
@@ -872,7 +907,7 @@ class ScriptTests(unittest.TestCase):
         self.assertFalse(focus_view.write_notify({'focusWriteNotify': False}))
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("targetBinding.setValue(target, dsp, id, key, value, 'refresh')", script)
-        self.assertEqual(script.count('finish('), 11)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot, a capture added in one step, an IR)                       # defined once; after a single change, each way a drag ends, a capture, an added capture
+        self.assertEqual(script.count('finish('), 12)   # (and a snapshot job's step)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot, a capture added in one step, an IR)                       # defined once; after a single change, each way a drag ends, a capture, an added capture
 
     def test_the_pane_never_outlives_hx_edit(self):
         pane = (ROOT / 'focus_view.cs').read_text(encoding='utf-8')
@@ -935,13 +970,13 @@ class WiringTests(unittest.TestCase):
             self.assertEqual(script.count(call), times, call)
             self.assertIn(call, body)
         # A model or a capture from the pane's list: HX Edit's own picker calls, on a block of the chain, room checked first.
-        self.assertEqual((script.count('targetBinding.setModel('), script.count('targetBinding.setIndex(')), (2, 3))   # (a swap, the split's type; a capture added, an IR)
+        self.assertEqual((script.count('targetBinding.setModel('), script.count('targetBinding.setIndex(')), (2, 4))   # (and a snapshot job's Model)   # (a swap, the split's type; a capture added, an IR)
         swap = script[script.index('function swap(command)'):script.index('function finish(') if script.index('function finish(') > script.index('function swap(command)') else script.index('function endDrag(')]
         self.assertLess(swap.index('focusRoom('), swap.index('targetBinding.setModel('))
         self.assertIn('!chainBlock.test(block.id)', swap)
         # Every write is a value of a block the pane shows, one of its model's controls or its bypass.
         self.assertIn("command.key === '@enabled' || (parameters[block.model] || []).includes(command.key)", script)
-        self.assertEqual(script.count('targetBinding.setValue('), 7)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot)      # the write, a drag closed for the pane (twice), the refresh
+        self.assertEqual(script.count('targetBinding.setValue('), 8)   # (and a snapshot job's knob)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot)      # the write, a drag closed for the pane (twice), the refresh
         self.assertIn('namView.clickChainPoint(spot.x, spot.y)', script)
         self.assertIn('onFloor = captures(onFloor); header = presetHeader(); plainIrs = readIrs(plainIrs);', script)   # the captures are listed whatever the preset holds
         view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')

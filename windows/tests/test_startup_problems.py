@@ -159,7 +159,6 @@ class LibraryProblemTests(unittest.TestCase):
         # As on 2026-11-27: each file resolved somewhere else than the library folder (nam_library._source).
         library = kept_library(self.folder, (SECRET, 'Second capture'))
         with tempfile.TemporaryDirectory() as workspace, \
-             patch('nam_modes.contains_a2_lite', return_value=True), \
              patch('nam_convert.convert_batch', return_value=[Path(workspace) / 'x.wav']), \
              patch.object(Library, '_source', side_effect=ValueError('Local capture path changed')):
             primed = prime_library(library, 'nam2ir.py', workspace, timeout=10)
@@ -175,16 +174,6 @@ class LibraryProblemTests(unittest.TestCase):
         # a capture added since works: the library can be used again, nothing more to say
         kept_library(self.folder, ('Third capture',))
         self.assertIsNone(workbench.library_problem(library, primed))
-
-    def test_incompatible_full_models_are_skipped_before_conversion(self):
-        library = kept_library(self.folder, (SECRET, 'Second capture'))
-        with tempfile.TemporaryDirectory() as workspace, \
-                patch('nam_modes.contains_a2_lite', return_value=False) as compatible, \
-                patch('nam_convert.convert_batch') as convert:
-            primed = prime_library(library, 'nam2ir.py', workspace, timeout=10)
-        self.assertEqual((primed['indexed'], len(primed['unsupported'])), (0, 2))
-        self.assertEqual(compatible.call_count, 2)
-        convert.assert_not_called()
 
     def test_an_empty_library_where_the_floor_had_captures_from_it(self):
         remembered_memory(self.folder, captures=25)
@@ -266,10 +255,10 @@ class StartupLineTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         main = launcher[launcher.index('def main():'):]
         self.assertIn('global FLOOR_SEEN', main)
-        self.assertIn('FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent)', main)
+        self.assertIn('FLOOR_SEEN = floor = floor_firmware.detect(CONVERTER.parent, then=', main)
         # the Workbench is told both: the library's trouble with the library, the firmware notice with its options
         self.assertIn("'firmwareNotice': firmware_note", launcher)
-        self.assertIn('workbench.show_library(library_view(library, library_trouble()))', launcher)
+        self.assertIn('show_library(library_view(library, library_trouble(), library_store(live_store), shown=store_shown(), migration=migration_view(), amps=amps_view()))', launcher)
 
 
 class WorkbenchPageTests(unittest.TestCase):
@@ -312,7 +301,7 @@ class WorkbenchPageTests(unittest.TestCase):
         self.assertNotIn("'No captures yet. Import .nam files, or find some on TONE3000.'));", library)
         drawer = page[page.index('function drawDrawer() {'):page.index('function render() {')]
         self.assertIn("workbenchLibraryWords(drawer === 'captures' ? lib : null, all.length, shown.length, kind)", drawer)
-        self.assertIn("else if (message.type === 'library') { lib = message.library && typeof message.library === 'object' ? message.library : null; shownLib = ''; shownDrawer = ''; drawLibrary(); drawDrawer(); return; }", page)
+        self.assertIn("else if (message.type === 'library') { lib = message.library && typeof message.library === 'object' ? message.library : null; storeRemoving = null; shownLib = ''; shownDrawer = ''; drawLibrary(); drawDrawer(); drawLiteMigration(); drawTray(); return; }", page)
         self.assertIn('id="fwnote"', page)
         self.assertIn('drawFirmwareNote();', page[page.index("else if (message.type === 'options') {"):])
         # the notice is not one of the page's own notices: a docked tool's window does not step aside for it

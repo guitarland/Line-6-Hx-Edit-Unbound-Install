@@ -21,12 +21,11 @@ MAX_EXPORT_BYTES = 1024 * 1024
 def prime_library(library, converter, workspace, *, timeout=120):
     """Build a session-only identity index from existing local .nam originals.
 
-    No catalog migration or disk slot cache. Filter out captures without an A2
-    Lite model before starting the converter process; unsupported captures stay
-    local with blank, unverified slots.
+    No catalog migration or disk slot cache: conversion is offline, each child
+    already has a 30s bound, and the whole batch stops between captures at its
+    deadline. Unsupported captures remain local with blank, unverified slots.
     """
     from nam_convert import convert_batch
-    from nam_modes import contains_a2_lite
     deadline = time.monotonic() + timeout
     result = {'indexed': 0, 'unsupported': [], 'timedOut': False}
     Path(workspace).mkdir(parents=True, exist_ok=True)
@@ -41,13 +40,6 @@ def prime_library(library, converter, workspace, *, timeout=120):
                 result['indexed'] += 1
                 continue
             capture = library.folder / f'{identity}.nam'
-            try:
-                compatible = contains_a2_lite(capture, Path(converter).parent)
-            except (ImportError, OSError):
-                compatible = True           # let convert_batch report a missing toolchain as before
-            if not compatible:
-                result['unsupported'].append({'id': identity, 'reason': 'no 3-channel WaveNet for NAM A2 Lite'})
-                continue
             [wav] = convert_batch([capture], Path(workspace), Path(converter))
             library.register_payload(identity, wav)
             result['indexed'] += 1
@@ -193,6 +185,9 @@ class FloorInventoryService:
         self.clock, self.lock = clock, RLock()
         self.active = None
         self.closed = False
+        # {contentId: the exported WAV as read} of each capture read back this launch (at most KEEP, the newest): the
+        # payload bytes HX Edit Unbound's Lite migration sends to the store (lite_migration_ui; HX Edit holds the link)
+        self.kept = {}
 
     def prepare(self, value):
         with self.lock:
@@ -200,7 +195,7 @@ class FloorInventoryService:
                 raise ValueError('Discovery closed')
             if (not isinstance(value.get('token'), str) or not 1 <= len(value['token']) <= 80
                     or type(value.get('slot')) is not int or not 1 <= value['slot'] <= 127
-                    or type(value.get('device')) is not int or value['device'] != FLOOR
+                    or type(value.get('device')) is not int or value['device'] not in (FLOOR, 0x210004)
                     or type(value.get('revision')) is not int or value['revision'] < 0):
                 raise ValueError('Invalid discovery request')
             if self.active is not None:
@@ -271,6 +266,10 @@ class FloorInventoryService:
                 captured = found['kind'] in ('nam', 'pedal')
                 result = {'token': active['token'], 'status': 'matched' if captured else 'ir'}
                 if captured:
+                    self.kept.pop(found['contentId'], None)
+                    self.kept[found['contentId']] = bytes(raw)
+                    while len(self.kept) > self.KEEP:
+                        self.kept.pop(next(iter(self.kept)))
                     result['kind'] = found['kind']
                     result['evidence'] = {key: submitted[key] for key in ('request', 'sequence', 'slot', 'device', 'revision')}
                     result['evidence'].update(contentId=found['contentId'], automaticToken=active['token'])
@@ -278,6 +277,13 @@ class FloorInventoryService:
                 result = {'token': active['token'], 'status': 'discarded', 'reason': str(error)}
             self.active = None
             return result
+
+    KEEP = 256
+
+    def payload_wavs(self):
+        """{contentId: exported WAV bytes} of the captures read back this launch (the content id is of the bytes)."""
+        with self.lock:
+            return dict(self.kept)
 
     def connection_changed(self):
         with self.lock:

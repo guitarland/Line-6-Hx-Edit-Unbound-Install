@@ -232,7 +232,7 @@ class ChainTests(unittest.TestCase):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn('reusable = gather(board);', page)
         self.assertIn('reusable = gather(panel);', page)
-        self.assertIn("paths = workbenchPaths(shownBlocks(), catalog, state.topology)", page)
+        self.assertIn("paths = workbenchPaths(workbenchFullEngineShown(shownBlocks(), catalog.models), catalog, state.topology)", page)   # (the Full engine's stand-in: test_store_full_lock)
         for action in ('move', 'remove', 'add'):
             self.assertIn(f"chainAsk('{action}', ", page)
 
@@ -410,6 +410,24 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(self.run_view([['rail', 'look'], ['expand', 'look'], ['goto', None]], {'drawer': 'irs'})[-1], ['', '', ''])
         # the tool's window closed by itself: its frame closes, wherever it was
         self.assertEqual(self.run_view([['rail', 'look'], ['expand', 'look'], ['close', 'look']])[-1], ['', '', ''])
+        # Floor settings gives way to the block's panel, as Levels does
+        self.assertEqual(self.run_view([['rail', 'settings'], ['select', None]])[-1], ['', '', ''])
+
+    def test_floor_settings_opens_under_the_chain_and_on_the_stage_in_full(self):
+        # its own rail button: under the chain (one size: no expand), closed by its button, Close and Esc; a side list
+        # and it are never open together
+        self.assertEqual(self.run_view([['rail', 'settings'], ['expand', 'settings'], ['rail', 'settings']]),
+                         [['', 'settings', ''], ['', 'settings', ''], ['', '', '']])
+        self.assertEqual(self.run_view([['rail', 'settings'], ['close', 'settings']])[-1], ['', '', ''])
+        self.assertEqual(self.run_view([['rail', 'settings'], ['escape', None]])[-1], ['', '', ''])
+        self.assertEqual(self.run_view([['rail', 'captures'], ['rail', 'settings'], ['rail', 'irs']]),
+                         [['captures', '', ''], ['', 'settings', ''], ['irs', '', '']])
+        self.assertEqual(self.run_view([['rail', 'look'], ['rail', 'settings']])[-1], ['', 'settings', ''])
+        # the stage has no lower half: its full view there; a switch of layout takes it along
+        stage = run_js(['workbench_layout.js'], "[workbenchView({}, 'rail', 'settings', 'stage'), workbenchSwitch({half: 'settings'}, 'stage'),"
+                                               " workbenchSwitch({full: 'settings'}, 'workbench'), workbenchView({drawer: 'presets'}, 'rail', 'settings', 'classicplus')]")
+        self.assertEqual([[v['drawer'], v['half'], v['full']] for v in stage],
+                         [['', '', 'settings'], ['', '', 'settings'], ['', '', ''], ['presets', 'settings', '']])
 
     def test_the_rail_lights_what_shows(self):
         on = lambda view, name: run_js(['workbench_layout.js'], f'workbenchRailOn({json.dumps(view)}, {json.dumps(name)})')
@@ -424,7 +442,7 @@ class SizeTests(unittest.TestCase):
         self.assertIn("if (!name) { if (toolShown && !toolPopped) { if (toolShown === 'tone') toneGone(); toolShown = ''; ask('toolClose'); } return; }", page)
         self.assertIn("else if (message.type === 'toolClosed') { toolClosed(); return; }", page)
         self.assertIn("else if (view.full || view.half) setView('escape');", page)
-        self.assertIn("if (view.half === 'level' && !view.full) setView('select');", page)
+        self.assertIn("if ((view.half === 'level' || view.half === 'settings') && !view.full) setView('select');", page)
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("preview.close_window('workbench')", launcher)
         self.assertIn('workbench.tool_closed()', launcher)
@@ -548,40 +566,38 @@ class FloorLookTests(unittest.TestCase):
         body = page[page.index('// ---- Floor look:'):page.index('function libraryRow(')]
         asked = __import__('re').findall(r"ask\('look', \{scope: '([a-z]+)'", body)
         self.assertEqual(sorted(set(asked)), ['block', 'default', 'preset'])           # focus_view.look_change's scopes
-        self.assertIn("ask('lookSave')", body)
+        self.assertNotIn("ask('lookSave')", page)                                     # look sync: no Save for the Floor
         self.assertNotIn("'look'", page[page.index('const OLD_PAGES'):page.index('const OLD_PAGES') + 80])   # no longer the old page
         # the view follows the block picked in the chain; a NAM block is an amp to the Floor, as focus_view.tidy_looks has it
         self.assertIn("const kindKeyOf = block => isNam(block) ? 'amp' : model(block).key || '';", body)
-        # said, not pretended: a preset's own background reaches the Floor (floor_look.py's scene table, one per stored
-        # preset); a block's own look inside one preset does not yet
-        self.assertIn('The Floor takes this preset’s background when HX Edit closes.', body)
-        self.assertIn('The Floor can’t show one block’s own look yet', body)
+        # said, not pretended: a block's own look reaches the Floor only with its block table (floor_send.blocks_on); the
+        # words are floor_packs.js tabNote's for the level chosen
+        self.assertIn("foot.textContent = LW.note(lookLevel, floorNow);", body)
+        self.assertNotIn('The Floor cannot read a preset', page)
         self.assertNotIn('until its firmware can read a look per preset', body)
 
     def test_floor_look_works_as_focus_modes_change_look_does(self):
         # Batch 2 (Nick, 2026-11-23: the grid of kinds read as confusing next to Focus Mode's Change look): the picked
-        # block on its scene, then This block | This preset | Defaults, Background | Picture, the scenes by name.
+        # block on its scene, then Background | Picture, the scenes by name. Look panel v2 (Nick, 2026-12-12): one question,
+        # one grid: "Apply to" one level (this block, the whole preset, every block of its kind), the grid sets it there.
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         body = page[page.index('// ---- Floor look:'):page.index('// ---- a question before something is done')]
-        self.assertIn("for (const [scope, words] of [['block', 'This block'], ['preset', 'This preset'], ['defaults', 'Defaults'], ['packs', 'Art packs']]) {", body)
-        self.assertIn("let look = null, lookScope = 'block', lookPart = 'scene',", body)
+        self.assertIn("for (const [id, words] of [['scene', 'Background'], ['picture', 'Picture']]) {", body)
+        self.assertIn("let look = null, lookScope = 'block', lookPart = 'scene', lookLevel = 'block',", body)
+        self.assertIn("lookPart = 'scene'; lookLevel = 'block'; lookFind = '';", body)           # "This block" for every block picked
         # each scope asks what Focus Mode's panel asks (focus_view.look_change)
         for asked in ("const change = more => ask('look', {scope: 'block', preset: presetRef(), key: lookBlockKey(block), ...more});",
-                      "change({scene: name})", "change({scene: null})", "change({picture: id === ownPictureId(block) ? null : id})",
-                      "change({picture: null})",
-                      "ask('look', {scope: 'preset', preset: presetRef(), scene: name})",
+                      "change({scene: name})", "change({picture: id === mineId ? null : id})",
+                      "sceneGrid(ownScene, name => change({scene: name}), {none: LW.clear('block', whole, word)})",
+                      "ask('look', {scope: 'preset', preset: presetRef(), scene: name}), {none: LW.clear('preset')})",
                       "ask('look', {scope: 'preset', preset: presetRef(), clear: true})",
                       "ask('look', {scope: 'preset', preset: presetRef(), adopt: true})",
-                      "ask('look', {scope: 'default', category: lookKind, scene: name})",
-                      "ask('look', {scope: 'default', reset: true})"):
+                      "grid = sceneGrid(defaultSceneOf(key), name => ask('look', {scope: 'default', category: key, scene: name}));"):
             self.assertIn(asked, body)
-        # who the look is for, in Focus Mode's own words
-        self.assertIn("'. Only this block, only in this preset. Everything else keeps its look.'", body)
-        self.assertIn("'. Every block in this preset that has no look of its own.'", body)
-        # Save for the Floor belongs to the defaults: the only looks the Floor reads
-        defaults = body[body.index("if (lookScope === 'defaults') {"):body.index("} else if (!presetKey()) {")]
-        self.assertIn("save.onclick = () => ask('lookSave');", defaults)
-        self.assertEqual(body.count("ask('lookSave')"), 1)
+        # who the look is for: the block, its kind and the preset in the header
+        self.assertIn("who.append(el('b', '', title(block)), el('small', '', kindLabel(kindFor(block)) + ' · in ' + presetWords()));", body)
+        # no Save for the Floor (look sync stage 1): the defaults go with the look, at once or when HX Edit closes
+        self.assertNotIn('lookSave', body)
         # under the chain the frame's card is the block on its scene; the old grid of kinds and its strip are gone
         self.assertIn("card.replaceChildren(head, lookStage(false),", body)
         self.assertIn("$('tool').classList.toggle('look', half === 'look');", page)
@@ -591,8 +607,8 @@ class FloorLookTests(unittest.TestCase):
     def test_the_launcher_checks_and_keeps_a_look_as_focus_mode_does(self):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         action = launcher[launcher.index('            def workbench_action(name, value):'):launcher.index('            if focus is not None:\n                focus.on_action')]
-        self.assertIn('changed = workbench.changed_look(value, nam_catalog.load_settings())', action)
-        self.assertIn('Thread(target=focus_look_save, args=(workbench,), daemon=True).start()', action)
+        self.assertIn('changed = workbench.changed_look(value, before)', action)
+        self.assertNotIn('lookSave', action)
         self.assertIn('workbench.show_look(nam_catalog.load_settings())', launcher[launcher.index('def workbench_show():'):launcher.index('def workbench_mode(')])
 
     def test_a_look_change_from_the_workbench_is_the_same_check(self):
@@ -704,7 +720,7 @@ class LevelsTests(unittest.TestCase):
         self.assertEqual(asked, {'open', 'close', 'levelScan', 'levelApply', 'levelUndo', 'levelGuitar', 'levelGuitarRemove', 'levelCancel', 'replace',
                                  'listenStop', 'optimizeCancel', 'lightCancel', 'optimize', 'light',
                                  'toolsDownload', 'toolsDismiss', 'toolsCancel', 'toolsRemove',
-                                 'end'})    # (a Save while the library's preview plays ends it first: Batch 3, 13:09)
+                                 'end', 'floorPut'})    # (a Save while the library's preview plays ends it first: Batch 3, 13:09)
 
         # the NAM library's Floor actions go through the same session (stage 5 part 2)
         floor = set(__import__('re').findall(r"do: (?:verified \? 'use' : 'load'|trial \? \{do: 'end'\} : \{do: '([a-z]+)')", page))
@@ -724,7 +740,7 @@ class LevelsTests(unittest.TestCase):
         self.assertEqual((fallback['metric'], fallback['target'], fallback['custom'], fallback['snapshots']), ('lufs', 'middle', None, 'all'))
         self.assertIsNone(workbench.prefs_after({}, {'levels': 3}))
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn('nam_catalog.save_setting(PREFS, prefs)', launcher)
+        self.assertIn("nam_catalog.save_setting(PREFS, {'levels': prefs['levels']})", launcher)
 
 
 class LibraryTests(unittest.TestCase):
@@ -771,6 +787,17 @@ class LibraryTests(unittest.TestCase):
         self.assertIsNone(check({'do': 'openSource', 'id': 'def'}, entries))            # only a TONE3000 page opens
         self.assertIsNone(check({'do': 'iconDelete', 'value': 'graphic_eq_head'}, entries))   # only an uploaded one
         self.assertIsNone(check({'do': 'install', 'id': 'abc'}, entries))              # nothing for the Floor here
+        # the multi-select Delete: two or more captures, each in the library, each once
+        self.assertEqual(check({'do': 'removeMany', 'id': None, 'value': ['abc', 'def']}, entries), ('removeMany', None, ('abc', 'def')))
+        self.assertEqual(check({'do': 'removeMany', 'value': ['abc']}, entries), ('removeMany', None, ('abc',)))
+        self.assertIsNone(check({'do': 'removeMany', 'value': []}, entries))
+        many = {f'{n:064x}': {} for n in range(workbench.REMOVE_MANY_MAX + 1)}
+        self.assertIsNone(check({'do': 'removeMany', 'value': list(many)}, many))         # one message too many
+        self.assertLessEqual(len(json.dumps({'name': 'library', 'value': {'do': 'removeMany', 'id': None, 'value': list(many)[:-1]}})), 4096)
+        self.assertIsNone(check({'do': 'removeMany', 'value': ['abc', 'nope']}, entries))
+        self.assertIsNone(check({'do': 'removeMany', 'value': ['abc', 'abc']}, entries))
+        self.assertIsNone(check({'do': 'removeMany', 'value': 'abc,def'}, entries))
+        self.assertIsNone(check({'do': 'removeMany', 'value': ['abc', 7]}, entries))
 
     def test_only_what_the_panes_dialog_chose_and_only_files_of_that_kind(self):
         library, folder = self.library()
@@ -833,6 +860,27 @@ class LibraryTests(unittest.TestCase):
             stats = workbench.import_files(library, [big])
         self.assertEqual(stats['bad'], ['big.nam'])
 
+    def test_the_library_deletes_several_captures_at_once(self):
+        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
+        self.assertIn("elif do == 'removeMany':\n                            library.remove_many(choice)", launcher)
+        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        self.assertEqual(page.count('onclick = e => libPick(e, row, rows);'), 2)       # the pictures and the list
+        self.assertIn("ask('library', {do: 'removeMany', id: null, value: ids.slice(at, at + REMOVE_MANY)});", page)
+        self.assertIn(f'const REMOVE_MANY = {workbench.REMOVE_MANY_MAX};', page)        # the page's batches fit the check
+        many = page[page.index('function libManySide('):page.index("// ---- the Floor's slots (Batch 3)")]
+        self.assertIn('await confirmBox(', many)                                       # it always asks first
+        self.assertIn('libPicked = new Set(rows.filter(r => libPicked.has(r.id))', page)   # only listed ones stay picked
+
+    def test_floor_slots_tick_a_range_or_every_slot_listed(self):
+        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        body = page[page.index('function drawFloorSlots() {'):page.index("// the Full store's numbers, under the IR slots")]
+        # only slots listed and clearable: never one the loaded preset uses, never one a filter or search hides
+        self.assertIn("rows.filter(r => r.slot <= 127 && match(r)), slotChecked);", body)     # (workbenchSlotsPickAll: not r.here)
+        self.assertIn("const tickable = rows.filter(r => pickAll.slots.includes(r.slot));", body)
+        self.assertIn('e.shiftKey && tickable.some(r => r.slot === slotAnchor)', body)
+        self.assertIn("e.stopPropagation(); if (row.here) return;", body)
+        self.assertIn('if (e.shiftKey || e.ctrlKey || e.metaKey) { chk.onclick(e); return; }', body)   # a row: its box
+
     def test_the_pane_chooses_files_and_the_page_cannot_say_what_was_chosen(self):
         pane = (ROOT / 'focus_view.cs').read_text(encoding='utf-8')
         self.assertIn('if ((string)name == "choose") { Choose(value as Dictionary<string, object>); return; }', pane)
@@ -865,6 +913,31 @@ class LibraryFloorTests(unittest.TestCase):
         for refused in ({'do': 'load', 'arg': 'b' * 64}, {'do': 'load', 'arg': 'x'}, {'do': 'replace', 'arg': 0},
                         {'do': 'replace', 'arg': True}, {'do': 'replace', 'arg': '12'}, {'do': 'save', 'arg': capture}, {'do': 'remove', 'arg': capture}):
             self.assertIsNone(check(refused, entries))
+
+    def test_the_selection_goes_on_the_floor_in_one_checked_message(self):
+        one, two = 'a' * 64, 'b' * 64
+        entries = {one: {}, two: {}}
+        check = workbench.checked_floor
+        self.assertEqual(check({'do': 'floorPut', 'ids': [one, two]}, entries), f'floorPut:{one},{two}')
+        self.assertEqual(check({'do': 'floorPut', 'ids': [one]}, entries), f'floorPut:{one}')
+        many = {f'{n:064x}': {} for n in range(workbench.REMOVE_MANY_MAX + 1)}
+        self.assertIsNone(check({'do': 'floorPut', 'ids': list(many)}, many))           # one message too many
+        self.assertLessEqual(len(json.dumps({'name': 'levels', 'value': {'do': 'floorPut', 'ids': list(many)[:-1]}})), 4096)
+        for refused in ({'do': 'floorPut', 'ids': []}, {'do': 'floorPut', 'ids': [one, one]},
+                        {'do': 'floorPut', 'ids': [one, 'c' * 64]}, {'do': 'floorPut', 'ids': f'{one},{two}'},
+                        {'do': 'floorPut', 'ids': [one, 7]}, {'do': 'floorPut', 'arg': one}):
+            self.assertIsNone(check(refused, entries))
+        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        many_side = page[page.index('function libManyFloor('):page.index("// ---- the Floor's slots (Batch 3)")]
+        self.assertIn("ask('levels', {do: 'floorPut', ids: ids.slice(at, at + REMOVE_MANY)});", many_side)
+        self.assertIn('if (storeShown()) return box;', many_side)       # a store Floor puts each version on its own
+        script = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        self.assertIn("if (request.action === 'floorPut') return floorPut(request);", script)
+        # never a second copy: a slot still being checked counts, on the page, in the host and in HX Edit
+        self.assertIn('put.disabled = true;', many_side)
+        self.assertIn("const shown = namView.shownCaptureSlots?.(request.identity, undefined) || [];", script)
+        host = (ROOT / 'tone_preview.py').read_text(encoding='utf-8')
+        self.assertIn("and not entries[identity].get('irSlots') and not entries[identity].get('pendingSlots')]", host)
 
     def test_the_versions_are_the_library_pages_own_commands(self):
         capture = 'a' * 64
@@ -1051,11 +1124,11 @@ class SplitMoveTests(unittest.TestCase):
         body = page[page.index('const DRAWERS = {'):page.index('// ---- everything together')]
         # onto an empty place: a block with it (checked_add with a slot; an IR with the IR block's model); onto a
         # block of the drawer's kind: its capture or its IR
-        self.assertIn("add: (place, c) => chainAsk('add', {...place, slot: c.slot}),", body)
+        self.assertIn("add: (place, c) => { if (fullEntry(c)) { putFull(place, c); return; } const v = captureVersion(c); if (v.slot !== null) chainAsk('add', {...place, slot: v.slot, engine: v.engine}); },", body)   # (the capture's default version since 2026-12-04: test_leftovers_capture_version)
         self.assertIn("add: (place, i) => chainAsk('add', {...place, symbol: IR_BLOCK, slot: i.slot}),", body)
-        self.assertIn("swap: (block, c) => ask('capture', {dsp: block.dsp, id: block.id, slot: c.slot}),", body)
+        self.assertIn("swap: (block, c) => { if (fullEntry(c)) { putFull(block, c); return; } const v = captureVersion(c, block.model); if (v.slot !== null) ask('capture', {dsp: block.dsp, id: block.id, slot: v.slot, engine: v.engine}); },", body)
         self.assertIn("swap: (block, i) => ask('ir', {dsp: block.dsp, id: block.id, slot: i.slot}),", body)
-        self.assertIn("under.closest('.tile.' + kind.tile)", body)                 # only blocks of its kind take a swap
+        self.assertIn("under.closest('.tile.' + look.tile)", body)                 # only blocks of its kind take a swap (a Full row: test_store_full_drag)
         self.assertIn('fitsOn(engine, Number(target.dataset.dsp))', body)          # a path without room is greyed
         put = page[page.index('function putLibrary('):page.index('function liftLibrary(')]
         self.assertIn('!kind.fits(block)', put)                                  # a click never changes a block's kind
@@ -1096,7 +1169,7 @@ class SplitMoveTests(unittest.TestCase):
         self.assertIn("editorEntry(editor, 0xd8, 0x5044b0, 'undo-close')", body)
         # inside the opened step: the add and the slot with flags 0 (no step of their own), closed with the outcome
         self.assertLess(body.index('open(editor, 0x80000000);'), body.index('result = add(editor, dsp, value, cell, 0);'))
-        self.assertLess(body.index('result = add(editor, dsp, value, cell, 0);'), body.index('setIndex(editor, dsp, made.name, slot, 0);'))
+        self.assertLess(body.index('result = add(editor, dsp, value, cell, 0);'), body.index('setIndex(editor, dsp, made.name, slot, 0, true);'))
         self.assertIn('close(editor, result);', body)
         self.assertIn('!(engines.has(symbol) || IR_MODEL.test(symbol))', body)   # only a NAM engine or an IR block
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
@@ -1252,7 +1325,7 @@ class SnapshotWriteTests(unittest.TestCase):
         self.assertIn('targetBinding.recallSnapshot(editor, job.from)', step)
         # (refresh takes nothing else from the pane while one is under way)
         refresh = script[script.index('  function refresh(window) {'):]
-        self.assertLess(refresh.index('if (gridJob) {'), refresh.index('while (writes.length && !gridJob) {'))
+        self.assertLess(refresh.index('if (gridJob) {'), refresh.index('while (writes.length && !gridJob && !snapJob) {'))   # (nor while an amp-per-snapshot job is)
         self.assertIn("'snapValue': view.checked_snap_value", (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8'))
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("ask('snapValue', {dsp: block.dsp, id: block.id, snapshot: s, key, value});", page)
@@ -1514,7 +1587,8 @@ class ChainChangeTests(unittest.TestCase):
         self.assertIn('targetBinding.moveBlock(editor, follow.dsp, follow.down, follow.lane, follow.place);', follow)
         self.assertIn('if (moved && moved.down) downFollow = ', script)
         self.assertIn('downFollow = null;', script[script.index('function set('):])
-        self.assertIn("send({type: 'dspNotice', text: 'HX Edit did not make that change.'})", script)   # a refusal is told
+        self.assertIn("return FOCUS_CHANGE_ACTIONS.includes(command.action) ? 'HX Edit did not make that change.' : null;", script)
+        self.assertIn("if (notice) send({type: 'dspNotice', text: notice});", script)                   # a refusal is told
         self.assertIn('targetBinding.setIndex(editor, made.dsp, made.id, follow.slot)', script)         # a capture is never left on slot 1
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("'add': view.checked_add, 'remove': view.checked_remove, 'move': view.checked_move", launcher)
@@ -1529,8 +1603,8 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("value.pane === 'workbench' ? 'workbench' : 'focus'", script)   # Focus Mode's own messages carry no pane
         self.assertIn("targetBinding.peekGlobal(editor, 'global', '@tempo')", script)
         # Still only values, a model, a capture, a snapshot and a click on the chain are ever written.
-        self.assertEqual(script.count('targetBinding.setValue('), 7)   # (and a value in another snapshot: on, or once recalled, R5)
-        self.assertEqual((script.count('targetBinding.setModel('), script.count('targetBinding.setIndex(')), (2, 3))   # (a swap, the split's type; a capture added, an IR)
+        self.assertEqual(script.count('targetBinding.setValue('), 8)   # (and a value in another snapshot: on, or once recalled, R5; an amp-per-snapshot job's step, focusSnapJobStep)
+        self.assertEqual((script.count('targetBinding.setModel('), script.count('targetBinding.setIndex(')), (2, 4))   # (a swap, the split's type; a capture added, an IR, an amp-per-snapshot job's Model)
 
 
 class WiringTests(unittest.TestCase):
@@ -1593,7 +1667,7 @@ class WiringTests(unittest.TestCase):
             self.assertIn(script, page)
         import re
         asked = set(re.findall(r"(?:ask|chainAsk|askUndo)\('([a-zA-Z]+)'", page + (ROOT / 'pane_controls.js').read_text(encoding='utf-8')))
-        self.assertEqual(asked, {'select', 'set', 'model', 'capture', 'snapshot', 'preset', 'undo', 'redo', 'save', 'menu', 'add', 'remove', 'move', 'moveSplit', 'route', 'assign', 'snapValue', 'splitType', 'ir', 'tool', 'toolPlace', 'toolClose', 'toolDock', 'toolFront', 'pin', 'export', 'look', 'lookSave', 'levels', 'prefs', 'library', 'choose', 'tray', 'menuBar', 'rename', 'setlist', 'clear', 'layout', 'scenePin', 'endpoint', 'floor'})
+        self.assertEqual(asked, {'select', 'set', 'model', 'capture', 'snapshot', 'preset', 'undo', 'redo', 'save', 'menu', 'add', 'remove', 'move', 'moveSplit', 'route', 'assign', 'snapValue', 'splitType', 'ir', 'tool', 'toolPlace', 'toolClose', 'toolDock', 'toolFront', 'pin', 'export', 'look', 'levels', 'prefs', 'unsavedNote', 'library', 'choose', 'tray', 'menuBar', 'rename', 'snapColor', 'setlist', 'clear', 'layout', 'scenePin', 'drawerWidth', 'endpoint', 'floor', 'floorSetting', 'floorSettingsBack'})
 
     def test_the_menu_is_the_logo_and_holds_the_layout_and_hx_edits_menu_bar(self):
         # Batch 1 (Nick, 2026-11-23): the app icon top left opens the menu, the "Unbound" button is gone, and the menu
@@ -1633,7 +1707,7 @@ class WiringTests(unittest.TestCase):
         # (Reveal B9: one category list, "NAM captures" after the stock ones; its kinds are the head row's tabs:
         # test_reveal_polish)
         self.assertIn("models.append(el('h6', '', 'Models'), ...rows.models, el('hr'), ...rows.caps);", picker)
-        self.assertIn("captures.filter(c => !pickedKind || namKind(c) === pickedKind)", picker)
+        self.assertIn("shown.items.filter(c => !pickedKind || namKind(c) === pickedKind)", picker)
         self.assertIn('cats.append(models);', picker)
         # a NAM block's picker opens on its capture's own NAM category
         opener = page[page.index('function pickHome(block, tab) {'):page.index('function closePicker() {')]
@@ -1672,7 +1746,9 @@ class ReviewFindingTests(unittest.TestCase):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("slide.onchange = () => change(s, p.id, ownValueAt(p, Number(slide.value)));", page)
         self.assertIn("slide.oninput = () => { label.textContent = shown(p, ownValueAt(p, Number(slide.value))); };", page)
-        self.assertIn("const at = (p, n) => shown(p, ownValueAt(p, n));", page)    # a controller's range end, the same
+        # a controller's range end, the same; a capture's or an IR's number (Index) is kept as that number
+        self.assertIn("const at = (p, n) => shown(p, numbered(p) ? Math.max(p.min, Math.min(p.max, Math.round(n))) : ownValueAt(p, n));", page)
+        self.assertIn("slide.min = numbered(p) ? p.min : 0; slide.max = numbered(p) ? p.max : 1; slide.step = numbered(p) ? 1 : 0.01;", page)
 
     def test_an_ir_block_that_shows_late_still_gets_the_ir_that_was_dragged(self):
         made = lambda blocks, follow: run_js(['focus_view.js'], 'focusAddMade(%s, %s, ["HD2_AmpNAM", "HD2_AmpNAMPedal"])' % (json.dumps(blocks), json.dumps(follow)))

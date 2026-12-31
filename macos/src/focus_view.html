@@ -11,13 +11,15 @@
     {type: "state", state}      whenever something changes: the preset's blocks, the selected one and its values,
                                 the preset's number and name, its snapshots and the one that is on
     {type: "dsp", dsp}          each DSP's load as the Floor reports it ({used, budget, level}), for the bar's meters
+    {type: "store", store}      whether the Floor's capture store holds its NAM captures, and what it holds as the NAM
+                                library sees it ({lite, storeSlots, rows, variants}: focus_view.show_store)
   It asks for things with {name, value} messages: "exit" (back to the normal editor), "select" (a block of the
   chain strip), "set" (a value of the selected block: {dsp, id, key, value, phase}; a drag is "begin",
   "move"..., "end", so that HX Edit keeps it as one step of its undo; anything else is "single"), "model"
   (another model for the block: {dsp, id, symbol}), "capture" (a capture on the Floor: {dsp, id, slot}),
   "snapshot" (recall one: its place, 0 = snapshot 1), "preset" ("previous", "next" or a number of the list
   it was given), "undo" / "redo" (HX Edit's own), "look" (one change of the look: a block's or the preset's own, or a
-  default; focus_view.look_change has the shapes) and "lookSave" (write the file the Floor reads).
+  default; focus_view.look_change has the shapes).
   {type: "look", look} brings the looks back as they are kept: the page draws only from that.
   The page has HX Edit's toolbar under it, so it carries its own: preset, snapshot, undo, the DSP meters.
   The layout keeps to what the Floor's own Focus View draws: title on top, the gear standing in its
@@ -89,6 +91,21 @@
   .pill { height: 32px; padding: 0 13px; border-radius: 16px; font-size: 14px; color: var(--dim);
           box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); white-space: nowrap; transition: color .15s, box-shadow .15s; }
   .pill:hover { color: var(--ink); }
+  /* the metronome tile (metronome.js) and the lines beside its two controls in the deck */
+  .metro { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; }
+  .metro[hidden] { display: none; }
+  .metro svg { width: 15px; height: 15px; } .metro b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .metro .acc { font-size: 12px; color: #f0c94a; } .metro .acc:empty { display: none; } .metro small { font-size: 12px; }
+  .metro.own small { color: #f0c94a; }
+  .app.metro-open .deck { --tint: 240 201 74; --lit: #f0c94a; } .app.metro-open.off .deck::before { opacity: 1; }
+  .app.metro-open.empty .deck > .controls { visibility: visible; }
+  .metronotes { align-self: center; max-width: 440px; margin-left: 30px; font-size: 14px; line-height: 1.4; }
+  .metronotes, .metronotes > div { display: grid; gap: 8px; justify-items: start; }
+  .metronotes::before { content: 'Metronome'; font-size: 18px; font-weight: 600; }
+  .metronotes p { margin: 0; color: var(--dim); } .metronotes p.warn { color: #f0c94a; } .metronotes p.small { font-size: 12.5px; opacity: .8; }
+  .metronotes .btn { height: 32px; padding: 0 13px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+  .metronotes .btn:hover:not(:disabled) { background: rgb(255 255 255 / .1); } .metronotes .btn:disabled { opacity: .45; }
+  .controls [inert] { opacity: .45; }
   .pill[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); }
   .drop { position: absolute; top: 50px; z-index: 8; width: 240px; max-height: 420px; overflow-y: auto; padding: 8px; border-radius: 12px;
           background: rgb(8 8 10 / .94); backdrop-filter: blur(22px); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .8); }
@@ -212,7 +229,7 @@
   .row.cur { background: rgb(var(--tint) / .16); box-shadow: inset 3px 0 0 rgb(var(--tint)); }
   .rows p { color: var(--dim); font-size: 14px; padding: 8px 10px; margin: 0; }
 
-  /* ---- Change look: this block in this preset, the whole preset, the defaults --------------------------------- */
+  /* ---- Change look: the selected block; Apply to one level; one grid ---------------------------------------- */
   /* the two view buttons of the bar, side by side: quiet until they are on, as each other */
   .views { display: flex; align-items: center; gap: 8px; }
   .views .pill { display: inline-flex; align-items: center; gap: 8px; }
@@ -227,14 +244,43 @@
   .look.packs > footer { display: none; }
   .look > header { display: flex; align-items: center; gap: 12px; padding: 18px 22px 10px 24px; }
   .look > header h2 { flex: 1; }
-  .look.packs > header .fchip { display: none; }
+  .look.packs > .status .fchip { visibility: hidden; }
   .look h2 { margin: 0; font-size: 22px; font-weight: 600; font-stretch: 87%; }
   .look > header button { font-size: 14px; color: var(--dim); }
   .look > header button:hover { color: var(--ink); }
-  .scope { display: grid; grid-template-columns: repeat(3, 1fr) 1px 1fr; gap: 2px; margin: 0 22px 6px 24px; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / .07); }
-  .scope button { height: 32px; border-radius: 8px; font-size: 14.5px; color: var(--dim); }
-  .scope button[aria-selected=true] { background: rgb(255 255 255 / .14); color: var(--ink); }
-  .scope .div { margin: 6px 0; background: rgb(255 255 255 / .18); }
+  /* the header's second row: the Floor's one status line and the one Art packs button */
+  .look > .status { display: flex; align-items: center; gap: 10px; margin: 0 22px 6px 24px; min-width: 0; }
+  .look > .status .fchip { flex: 0 1 auto; min-width: 0; }
+  .look > .status > button { margin-left: auto; }
+  .look > .status > button { flex: none; height: 30px; padding: 0 12px; border-radius: 8px; background: rgb(255 255 255 / .08); font-size: 13.5px; white-space: nowrap; }
+  .look > .status > button:hover { background: rgb(255 255 255 / .14); }
+  .look > .status > button[aria-pressed=true] { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); }
+  .look > header .who { flex: 1; min-width: 0; display: grid; }
+  .look > header .who h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .look > header .who small { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* what the block shows, and where it comes from */
+  .pane .facts { display: grid; gap: 6px; margin: 4px 0 14px; }
+  .pane .facts p { margin: 0; display: grid; line-height: 1.35; font-size: 14px; }
+  .pane .facts span { color: var(--dim); } .pane .facts b { color: var(--ink); font-weight: 600; }
+  .pane .facts small { color: var(--dim); font-size: 12.5px; }
+  /* Background | Picture, then Apply to: the levels side by side, each with its value */
+  .pane .lookpart { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / .07); }
+  .pane .lookpart button { height: 30px; border-radius: 8px; font-size: 14px; color: var(--dim); }
+  .pane .lookpart button[aria-pressed=true] { background: rgb(255 255 255 / .14); color: var(--ink); }
+  .pane .apply { display: grid; gap: 6px; margin: 14px 0 0; }
+  .pane .apply .label { color: var(--dim); font-size: 12.5px; }
+  .pane .levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pane .levels.one { grid-template-columns: minmax(0, 1fr); }
+  .pane .levels button { display: grid; gap: 2px; align-content: start; padding: 7px 9px; border-radius: 9px; text-align: left; min-width: 0; background: rgb(255 255 255 / .05); }
+  .pane .levels button:hover { background: rgb(255 255 255 / .09); }
+  .pane .levels button[aria-pressed=true] { background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1.5px #fff; }
+  .pane .levels b, .pane .levels small { display: flex; align-items: center; gap: 5px; min-width: 0; line-height: 1.3; white-space: nowrap; }
+  .pane .levels b { font-size: 13.5px; font-weight: 600; }
+  .pane .levels .lvl, .pane .levels .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pane .levels .showing { flex: none; color: #8fd18f; }
+  .pane .levels .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #8fd18f; }
+  .pane .levels small { color: var(--dim); font-size: 12px; }
+  .pane .lookhint { margin: 12px 0 10px; }
   .pane { overflow-x: hidden; overflow-y: auto; padding: 8px 22px 18px 24px; scrollbar-width: thin; scrollbar-color: #444 transparent; }
   .pane .who { margin: 6px 0 2px; font-size: 19px; font-stretch: 87%; }
   .pane .who span { color: var(--dim); font-size: 14.5px; margin-left: 6px; }
@@ -245,16 +291,6 @@
   .pane h3 button { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
   .pane h3 button:hover { color: var(--ink); }
   /* this block's two choices, side by side: the one picked shows its pictures below */
-  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 2px; }
-  .parts button { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; text-align: left;
-                  background: rgb(255 255 255 / .05); min-width: 0; }
-  .parts button:hover { background: rgb(255 255 255 / .09); }
-  .parts button[aria-selected=true] { background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1.5px #fff; }
-  .parts img { width: 62px; height: 40px; border-radius: 5px; object-fit: contain; }
-  .parts img.bg { object-fit: cover; object-position: 50% 27%; }
-  .parts span { min-width: 0; }
-  .parts b { display: block; font-size: 14.5px; font-weight: 600; }
-  .parts small { display: block; color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
   .scenes button { position: relative; border-radius: 7px; overflow: hidden; text-align: left; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
   /* the Floor's 800 x 480 backgrounds: only the part Focus View shows behind the gear (rows 52 to 340) */
@@ -309,7 +345,6 @@
   .linkish:hover { color: var(--ink); }
   .look > footer { display: flex; align-items: center; gap: 14px; padding: 12px 22px 14px 24px; box-shadow: 0 -1px 0 rgb(255 255 255 / .1); }
   .look > footer p { margin: 0; flex: 1; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
-  .save { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; background: #f3f1ea; color: #111; white-space: nowrap; }
   .app.looking .floor { right: 456px; }
 
   .hint { position: absolute; left: 50%; top: 46%; translate: -50% -50%; z-index: 2; text-align: center; font-size: 19px; color: var(--dim);
@@ -436,6 +471,7 @@
           <button class="icon" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 2 6l3 3"/><path d="M2 6h7a4 4 0 0 1 0 8H6"/></svg></button>
           <button class="icon" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3l3 3-3 3"/><path d="M14 6H7a4 4 0 0 0 0 8h3"/></svg></button>
         </div>
+        <button class="pill metro" id="metro" aria-pressed="false" hidden></button>
         <div class="dsp" id="dsp" aria-label="DSP load"></div>
         <div class="views">
           <button class="pill" id="lookButton" aria-pressed="false" aria-expanded="false" title="Backgrounds and pictures, for this preset or for all" hidden>
@@ -469,12 +505,10 @@
     </div>
 
     <aside class="look" id="look" aria-label="Change look" inert>
-      <header><h2>Look</h2><span id="lookChip"></span><button id="lookClose">Done</button></header>
-      <div class="scope" role="tablist">
-        <button role="tab" data-tab="block">This block</button><button role="tab" data-tab="preset">This preset</button><button role="tab" data-tab="defaults">Defaults</button><span class="div"></span><button role="tab" data-tab="packs">Art packs</button>
-      </div>
+      <header><div class="who" id="lookWho"><h2>Look</h2><small></small></div><button id="lookClose">Done</button></header>
+      <div class="status"><span id="lookChip"></span><button id="lookPacks">Art packs</button></div>
       <div class="pane" id="lookPane"></div>
-      <footer><p id="lookNote"></p><button class="save" id="lookSave">Save for the Floor</button></footer>
+      <footer><p id="lookNote"></p></footer>
     </aside>
 
     <aside class="picker" id="picker" aria-label="Choose" inert>
@@ -502,6 +536,9 @@
 </div>
 
 <script src="pane_controls.js"></script>
+<script src="metronome.js"></script>
+<script src="workbench_layout.js"></script>
+<script src="generic_pictures.js"></script>
 <script src="floor_packs.js"></script>
 <script>
 'use strict';
@@ -552,6 +589,59 @@ function paint(target, source) {
   if (source) target.getContext('2d').drawImage(source.canvas, 0, 0);
 }
 
+// ---- the capture store: a Floor whose store holds its NAM captures ({type: "store"}: focus_view.show_store) ----
+// There a NAM block's Model is a store number, never a User IR slot: a capture of the Floor's IR slots (state.captures)
+// sent by its slot would put the store's capture at that number on the block, so none is offered. The store's own are
+// named, pictured and offered as the Workbench does, with its helpers (workbench_layout.js) and the NAM library's view.
+let store = null;                                            // {lite, pedal, storeSlots, rows, variants}
+// lite: the store holds the Lite captures (and the Full's); pedal: it holds only the Pedal's (floor_firmware.pedal_store),
+// a NAM Pedal block's Model is a store number there, its Lite blocks still play User IR slots (fillPicker).
+const liteStore = () => !!(store && store.lite === true);
+const storeBuild = () => liteStore() || !!(store && store.pedal === true);
+// The store message: the controls are drawn again only when what they show changes (the Full's Model knob and the
+// engine's, liteStore), never for a library change alone: a knob held in a drag would be taken away under the pointer,
+// its 'end' never sent (HX Edit's undo step left open).
+function takeStore(next) {
+  const was = liteStore();
+  store = next && typeof next === 'object' ? next : null;
+  if (liteStore() !== was) shownKey = '';
+}
+const STORE_PICK_WORDS = 'Pick captures in the Workbench\u2019s Captures panel.';
+// The store's LIST with each number's capture (workbenchStoreCaptures); null on an IR-slot build. Before the library has
+// said what the store holds: as not read yet (no capture is claimed).
+const storeCaptures = () => liteStore() ? workbenchStoreCaptures({...(store.storeSlots || {}), lite: true}, store.rows) : null;
+// The NAM A2 Full block on a store build: its Model is a store number, shown as its capture (no Model knob)
+const storeFull = block => liteStore() && block.model === WORKBENCH_FULL;
+// The Full's engine on path 2 on a store build (the Floor puts it there with the Full): read-only, as in the Workbench:
+// no controls, no bypass, no picker
+const isFullEngine = block => liteStore() && !!block && block.model === WORKBENCH_FULL_ENGINE;
+// The picker's captures on a store build (workbenchPickerCaptures, {items, read, empty}): a NAM A2 Full block's are the
+// store's Full captures (workbenchFullCaptures), any other block's those a Lite-family block plays (a Full has its own).
+function storePickerCaptures(block) {
+  if (!liteStore() || !store.storeSlots) return {items: [], read: false, empty: STORE_PICK_WORDS};   // (a Pedal-only store: none here)
+  const found = workbenchPickerCaptures({...store.storeSlots, lite: true}, store.rows, []);
+  return block.model === WORKBENCH_FULL ? workbenchFullCaptures(found) : {...found, items: found.items.filter(c => c.variant !== 'full')};
+}
+// A store capture clicked for a block (workbench.html storeCaptureVersion and putFull): an entry no block plays says why;
+// a Full becomes the Full block's Model (workbenchFullDrop); another goes on the block that plays it, the block's own
+// model when it does (workbenchStoreEngine), always with that engine.
+function pickStoreCapture(block, c) {
+  const refused = workbenchStoreRowRefusal(c);
+  if (refused) { toast(refused); return; }
+  if (c.variant === 'full') {
+    const drop = workbenchFullDrop(c, block, state.blocks, catalog.models);
+    if (drop && drop.action === 'set') ask('set', drop.value); else toast(workbenchFullCaptureWords(c));
+    return;
+  }
+  // (a NAM Lite block keeps its version whatever version the capture names: a capture never switches it, that is the
+  // Version row's, which keeps every snapshot's amp; the launcher checks the number has this block's version)
+  const lite = ['HD2_AmpNAMLite', 'HD2_AmpNAMLite16', 'HD2_AmpNAMLite14'];
+  const keep = lite.includes(block.model) && ['original', 'light16', 'light14'].includes(c.variant);
+  const engine = keep ? block.model : workbenchStoreEngine(store.variants, c.variant, block.model);
+  if (!engine) { toast('This Floor offers no block for ' + (c.kindName || workbenchStoreEngineName(c.variant) || c.variant) + ' captures.'); return; }
+  ask('capture', {dsp: block.dsp, id: block.id, slot: c.slot, engine});
+}
+
 // ---- which block, and what it is ----------------------------------------------------------------
 const model = block => (catalog.models[block.model]) || {name: block.model, category: '', key: '', tint: [152, 152, 152], pictures: [], scene: null, params: []};
 const isNam = block => catalog.nam.includes(block.model);
@@ -562,12 +652,18 @@ function namKind(taken) {                                    // 'NAM Amp + cab',
 }
 const kindOf = block => { const taken = capture(block); return taken && taken.name && 'gear' in taken ? namKind(taken) : model(block).category; };
 function capture(block) {
+  const listed = storeCaptures();                            // (a store build: by store number, as the Workbench names it)
+  if (listed) return workbenchStoreBlockCapture(block, listed, store.rows, catalog.nam);
+  // (a Pedal-only store: a NAM Pedal block's Model is a store number, named by it alone)
+  if (storeBuild() && block.model === WORKBENCH_VERSION_ENGINES.pedal && Number.isInteger(block.slot)) return {slot: block.slot, name: 'Model ' + block.slot, icon: ''};
   if (!isNam(block) || !Number.isInteger(block.slot)) return null;
   return (state.captures || []).find(c => c.slot === block.slot) || {slot: block.slot, name: 'IR slot ' + block.slot, icon: ''};
 }
+// A capture's pictures: its own (the art pack's, by its icon) and, last, the generic drawing of its kind (generic_pictures.js)
+const captureUrls = c => genericCapturePictures(!!c, c && c.icon ? catalog.captures.pictures.map(url => url.replace('{icon}', encodeURIComponent(c.icon))) : [], namKind(c));
 function ownPictures(block) {
   const taken = capture(block);
-  if (taken && taken.icon) return catalog.captures.pictures.map(url => url.replace('{icon}', encodeURIComponent(taken.icon))).concat(model(block).pictures);
+  if (taken) return genericPicturesLast(captureUrls(taken).concat(taken.icon ? model(block).pictures : []));
   return model(block).pictures;
 }
 
@@ -588,6 +684,7 @@ function defaultScene(block) {
 function sceneOf(block) {                                    // {name, from: 'own' | 'preset' | 'default'}
   const mine = presetLook(), whole = mine && usable(mine.scene), under = whole || defaultScene(block);
   const own = usable(ownLook(block).scene);
+  if (ownLook(block).default) return {name: defaultScene(block), from: 'default'};   // (its kind's, even in a preset with one)
   // (a background of its own that is the one it would have anyway says nothing: it counts as that one, as focus_view.tidy_looks keeps it)
   if (own && own !== under) return {name: own, from: 'own'};
   return whole ? {name: whole, from: 'preset'} : {name: under, from: 'default'};
@@ -641,12 +738,12 @@ function drawChain() {
     for (const b of group) {
       // (the split and the join have no cell of their own in HX Edit's chain to click)
       const m = model(b), taken = capture(b), item = document.createElement(b.id === 'split' || b.id === 'join' ? 'div' : 'button');
-      if (item.tagName === 'BUTTON') item.onclick = () => ask('select', {dsp: b.dsp, id: b.id});
+      if (item.tagName === 'BUTTON') item.onclick = () => { metro.toggle(false); ask('select', {dsp: b.dsp, id: b.id}); };
       item.className = 'blk' + (b === now ? ' sel' : '') + (b.enabled ? '' : ' off') + (b.path === 1 && /^block/.test(b.id) ? ' low' : '');
       item.style.setProperty('--c', m.tint.join(' '));
       item.title = m.name + (taken ? ', ' + taken.name : '') + (b.enabled ? '' : ' (bypassed)');
       item.innerHTML = '<span class="pic"><img alt=""></span><span class="nm"></span>';
-      const img = item.querySelector('img'), urls = pictures(b).slice().reverse();   // the small picture is plenty here
+      const img = item.querySelector('img'), urls = genericPicturesLast(pictures(b).slice().reverse());   // the small picture is plenty here
       img.onerror = () => { if (urls.length) img.src = urls.shift(); else img.style.visibility = 'hidden'; };
       if (urls.length) img.src = urls.shift(); else img.style.visibility = 'hidden';
       item.querySelector('.nm').textContent = taken ? taken.name : m.name;
@@ -716,8 +813,10 @@ async function showGear(block) {
 // ---- the deck -----------------------------------------------------------------------------------
 const ARC = 'M18.2 81.8 A45 45 0 1 1 81.8 81.8';
 function controlsOf(block) {
-  // On a NAM block the capture is the line under the title, not a control.
-  return model(block).params.filter(p => !(isNam(block) && p.id === 'Index'));
+  // On a NAM block the capture is the line under the title, not a control (the NAM A2 Full's too, on a store build);
+  // the Full's engine has none (read-only, as in the Workbench).
+  if (isFullEngine(block)) return [];
+  return model(block).params.filter(p => !((isNam(block) || storeFull(block)) && p.id === 'Index'));
 }
 function wire(el, p, block) {
   // The page's own controls change the block as HX Edit's sliders do (pane_controls.js).
@@ -758,7 +857,32 @@ function fill(el, p) {
   }
   const sync = el.querySelector('.sync'); if (sync) sync.classList.toggle('on', synced(p));
 }
+// The metronome tile (metronome.js): its controls take the block's place in the deck until it is closed or another block
+// is picked
+const metro = Metronome.Controls(ask, () => {
+  metro.fillTile($('metro'));
+  // (only when the deck was the metronome's: a reading that comes while a block's knob is held must not make it again)
+  if (!metro.open && shownKey.startsWith('metro')) { shownKey = ''; $('controls').replaceChildren(); $('bypass').hidden = false; }
+  if (catalog && state) render();
+});
+let metroAt = '';
+const selectedWord = () => state && state.selected ? state.selected.dsp + ':' + state.selected.id : '';
+function drawMetro() {
+  app.classList.toggle('metro-open', metro.open);
+  if (!metro.open) return false;
+  const list = metro.params(), box = $('controls'), key = 'metro' + metro.key();
+  if (key !== shownKey) {
+    shownKey = key;
+    box.className = 'controls';
+    box.replaceChildren(...list.map(p => { const el = control(p); wireControl(el, p, metro.block, () => fill(el, p)); el.inert = metro.locked(); return el; }), metro.notes());
+  }
+  metro.notes();
+  list.forEach((p, i) => fill(box.children[i], p));
+  $('bypass').hidden = true;
+  return true;
+}
 function drawDeck(block) {
+  if (metro.open) return;
   const list = controlsOf(block), box = $('controls'), key = block.dsp + '|' + block.id + '|' + block.model;
   if (key !== shownKey) {                                      // another block: its own set of controls
     shownKey = key; held.clear();
@@ -767,7 +891,7 @@ function drawDeck(block) {
   }
   list.forEach((p, i) => fill(box.children[i], p));
   // Bypass: only what HX Edit can bypass (not an input or an output).
-  $('bypass').hidden = model(block).bypass !== true;
+  $('bypass').hidden = model(block).bypass !== true || isFullEngine(block);      // (the Full's engine: read-only)
   $('stomp').setAttribute('aria-pressed', block.enabled);
   $('stomp').onclick = () => ask('set', {dsp: block.dsp, id: block.id, key: '@enabled', value: !block.enabled, phase: 'single'});
   $('stompText').textContent = block.enabled ? 'On' : 'Bypassed';
@@ -779,7 +903,7 @@ function drawFloor(block) {
   const small = sc ? (sc.small ? sc.small.picture : sc.pictures[sc.pictures.length - 1]) : '';
   if ($('lcdBg').getAttribute('src') !== small) { if (small) $('lcdBg').src = small; else $('lcdBg').removeAttribute('src'); }
   $('lcdCat').textContent = m.category; $('lcdModel').textContent = m.name;
-  const page = m.params.map(p => ({name: p.name, text: isNam(block) && p.id === 'Index' ? (capture(block) || {}).name || '' : text(p)}));
+  const page = m.params.map(p => ({name: p.name, text: (isNam(block) || storeFull(block)) && p.id === 'Index' ? (capture(block) || {}).name || '' : text(p)}));
   const cols = $('lcdCols');
   while (cols.children.length < Math.min(6, page.length)) cols.insertAdjacentHTML('beforeend', '<div><u></u><s></s></div>');
   while (cols.children.length > Math.min(6, page.length)) cols.lastChild.remove();
@@ -790,9 +914,10 @@ function drawFloor(block) {
 // ---- the list you open on purpose: another model, or another capture ------------------------------------
 let picking = null, pickedKind = '';                         // 'model' | 'capture'; the category shown
 function openPicker(kind) {
-  const block = current(); if (!block) return;
+  const block = current(); if (!block || isFullEngine(block)) return;
   picking = kind;
-  pickedKind = kind === 'capture' || isNam(block) ? 'NAM' : model(block).category;
+  const ampCab = block.cab ? (catalog.lists || []).find(group => group.cab) : null;   // (an amp with its cab: Amp+Cab)
+  pickedKind = kind === 'capture' || isNam(block) ? 'NAM' : ampCab ? ampCab.name : model(block).category;
   $('pickerSearch').value = '';
   $('pickerSearch').hidden = kind === 'capture';
   $('pickerKinds').hidden = kind === 'capture';
@@ -819,7 +944,16 @@ function row(name, urls, note, isCurrent, choose) {
 function fillPicker() {
   const block = current(), rows = $('pickerRows'), kinds = $('pickerKinds');
   if (!block || !picking) return;
-  const lists = catalog.lists || [], captures = state.captures || [];
+  if (isFullEngine(block)) { closePicker(); return; }        // (a picker left open when the Full's engine is picked)
+  // (a Lite store: the store's, never an IR slot's; a Pedal-only store: none for a NAM Pedal block, whose Model is a store
+  // number there, and the IR slots for any other block, its Lite blocks still play them)
+  const found = liteStore() ? storePickerCaptures(block)
+    : storeBuild() && block.model === WORKBENCH_VERSION_ENGINES.pedal ? {items: [], read: false, empty: STORE_PICK_WORDS} : null;
+  // (a store build: no bare NAM A2 Full in the model lists, its Model would be HX Edit's default number: a Full comes
+  // from a Full capture, the Workbench's Captures panel)
+  const offered = symbol => !(storeBuild() && symbol === WORKBENCH_FULL);
+  const lists = (catalog.lists || []).map(g => storeBuild() ? {...g, folders: g.folders.map(f => ({...f, models: f.models.filter(offered)}))} : g)
+    .filter(g => g.folders.some(f => f.models.length)), captures = found ? found.items : state.captures || [];
   const query = picking === 'capture' ? '' : $('pickerSearch').value.trim().toLowerCase();
   $('pickerTitle').textContent = picking === 'capture' ? 'Captures on the Floor' : 'Change the model';
   kinds.textContent = '';
@@ -834,7 +968,11 @@ function fillPicker() {
   }
   rows.textContent = '';
   const taken = capture(block);
-  const captureRow = c => row(c.name, catalog.captures.pictures.map(url => url.replace('{icon}', encodeURIComponent(c.icon || ''))), query ? namKind(c) : 'slot ' + c.slot,
+  const urls = captureUrls;
+  // (a store's: its Model number and the block that plays it, "Model 7 \u00b7 Lite 16")
+  const captureRow = found ? c => row(c.name || 'Model ' + c.slot, urls(c), (query ? namKind(c) + ' \u00b7 ' : '') + 'Model ' + c.slot + ' \u00b7 ' + workbenchStoreEngineName(c.variant),
+        !!taken && taken.slot === c.slot, () => { pickStoreCapture(block, c); closePicker(); })
+    : c => row(c.name, urls(c), query ? namKind(c) : 'slot ' + c.slot,
         !!taken && taken.slot === c.slot, () => { ask('capture', {dsp: block.dsp, id: block.id, slot: c.slot}); closePicker(); });
   const captureRows = () => captures.filter(c => !query || c.name.toLowerCase().includes(query)).map(captureRow);
   // The captures on the Floor under their kinds, as the block picker's NAM categories have them (a kind with none is left out).
@@ -844,12 +982,14 @@ function fillPicker() {
     const h = document.createElement('h3'); h.textContent = kind.name;
     return [h, ...mine.map(captureRow)];
   });
-  const modelRow = (symbol, note) => { const m = catalog.models[symbol];
-    return row(m.name, m.pictures, note, symbol === block.model, () => { ask('model', {dsp: block.dsp, id: block.id, symbol}); closePicker(); }); };
+  // (cab: a row of Amp+Cab, the amp with its cab: focus_view.amp_cab_list)
+  const modelRow = (symbol, note, cab) => { const m = catalog.models[symbol];
+    return row(m.name, m.pictures, note, symbol === block.model && !!cab === !!block.cab,
+               () => { if (cab) ask('model', {dsp: block.dsp, id: block.id, symbol, cab: true}); else ask('model', {dsp: block.dsp, id: block.id, symbol}); closePicker(); }); };
   if (query) {                                                // a search looks through every model and capture
     const found = [];
     for (const group of lists) for (const folder of group.folders) for (const symbol of folder.models) {
-      if (catalog.models[symbol].name.toLowerCase().includes(query)) found.push(modelRow(symbol, group.name + (folder.name ? ', ' + folder.name : '')));
+      if (catalog.models[symbol].name.toLowerCase().includes(query)) found.push(modelRow(symbol, group.name + (folder.name ? ', ' + folder.name : ''), group.cab));
     }
     found.push(...captureRows());
     rows.append(...found.slice(0, 80));
@@ -857,25 +997,25 @@ function fillPicker() {
   } else if (picking === 'capture' || pickedKind === 'NAM') {
     const list = capturesByKind();
     rows.append(...list);
-    if (!list.length) rows.innerHTML = '<p>No capture on the Floor yet. Put one there from the NAM tab.</p>';
+    if (!list.length) rows.innerHTML = '<p>' + (found ? found.empty : 'No capture on the Floor yet. Put one there from the NAM tab.') + '</p>';
   } else {
     const group = lists.find(g => g.name === pickedKind) || lists[0];
     for (const folder of group ? group.folders : []) {
       if (group.folders.length > 1) { const h = document.createElement('h3'); h.textContent = folder.name; rows.append(h); }
-      rows.append(...folder.models.map(symbol => modelRow(symbol, '')));
+      rows.append(...folder.models.map(symbol => modelRow(symbol, '', group.cab)));
     }
   }
 }
 
-// ---- Change look: this block (in this preset), this preset, the defaults ---------------------------------------
+// ---- Change look: the selected block; Apply to one level (this block, the whole preset, every block of its kind); one grid ----
 // Nothing is changed here: each choice is asked of the launcher, which keeps it and sends the looks back.
-let lookOpen = false, lookTab = 'block', lookPart = 'scene', lookFind = '', lookKind = null, shownLook = '', shownLookAt = '';
+let lookOpen = false, lookTab = 'block', lookPart = 'scene', lookLevel = 'block', lookLevelAt = '', lookFind = '', lookKind = null, shownLook = '', shownLookAt = '';
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
 const sceneThumb = name => { const sc = catalog.scenes[name]; return sc ? (sc.small ? sc.small.picture : sc.pictures[sc.pictures.length - 1]) : ''; };
 const presetRef = () => ({setlist: state.preset.setlist, number: state.preset.number});
 const presetTitle = () => String(state.preset.number).padStart(3, '0') + ' ' + (state.preset.name || '');
 function thumb(urls, cls) {                                  // the smallest picture that loads
-  const img = el('img', cls), list = (urls || []).slice().reverse();
+  const img = el('img', cls), list = genericPicturesLast((urls || []).slice().reverse());
   img.alt = ''; img.loading = 'lazy';
   img.onerror = () => { if (list.length) img.src = list.shift(); else img.style.visibility = 'hidden'; };
   if (list.length) img.src = list.shift(); else img.style.visibility = 'hidden';
@@ -901,46 +1041,85 @@ function heading(text, note, undo) {
   return h;
 }
 function lookBlockTab(pane, block) {
+  // The look panel: one question ("Apply to" which level), one grid; the same parts and words as the Workbench's.
+  const LW = FloorPacks.lookWords;
   if (!block || !presetKey()) { pane.append(el('p', 'lead', block ? 'HX Edit has not said which preset this is yet.' : 'Select a block above to change its look.')); return; }
-  const m = model(block), taken = capture(block), own = ownLook(block), key = blockKey(block), from = sceneOf(block);
+  const m = model(block), taken = capture(block), key = blockKey(block), from = sceneOf(block), kind = kindOfLook(block), word = kind.word;
   const change = more => ask('look', {scope: 'block', preset: presetRef(), key, ...more});
-  const who = el('p', 'who', taken ? taken.name : m.name); who.append(el('span', '', 'in ' + presetTitle())); pane.append(who);
-  pane.append(el('p', 'lead', 'Only this block, only in this preset. Everything else keeps its look.'));
-  const mine = presetLook(), under = (mine && usable(mine.scene)) || defaultScene(block);
-  const given = givenPicture(block), shownId = given || ownPictureId(block);
-  // The two things to choose, with what each is now; the one picked shows its choices below.
-  const parts = el('div', 'parts');
-  const part = (name, title, picture, now, changed) => {
-    const card = el('button', changed ? 'changed' : ''), text = el('span');
-    card.setAttribute('aria-selected', lookPart === name);
-    text.append(el('b', '', title), el('small', '', now));
-    card.append(picture, text);
-    card.onclick = () => { lookPart = name; drawLook(true); };
-    parts.append(card);
-  };
-  const backdrop = el('img', 'bg'); backdrop.alt = ''; backdrop.src = sceneThumb(from.name);
-  part('scene', 'Background', backdrop, catalog.scenes[from.name] ? catalog.scenes[from.name].name : '', from.from === 'own');
-  part('picture', 'Picture', thumb(pictures(block)), given ? catalog.pictures[given].name : taken ? taken.name : m.name, !!given);
-  pane.append(parts);
+  const kept = keptLook(), mine = presetLook(), whole = mine && usable(mine.scene);
+  const ownScene = from.from === 'own' ? from.name : null, given = givenPicture(block), shownId = given || ownPictureId(block), mineId = ownPictureId(block);
+  const levels = LW.levels(lookPart);
+  if (!levels.includes(lookLevel)) lookLevel = levels[0];
+  // what the block shows, and where it comes from (Focus View behind the panel is its preview)
+  const facts = el('div', 'facts');
+  for (const [words, name, said] of [['Background', catalog.scenes[from.name] ? catalog.scenes[from.name].name : '', LW.from(from.from, word)],
+                                      ['Picture', given ? catalog.pictures[given].name : taken ? taken.name : m.name, LW.from(given ? 'own' : taken && taken.icon ? 'capture' : 'model')]]) {
+    const row = el('p'), line = el('span');
+    line.append(words + ': ', el('b', '', name));
+    row.append(line, el('small', '', said));
+    facts.append(row);
+  }
+  pane.append(facts);
+  // 1. what is being changed
+  const part = el('div', 'lookpart');
+  for (const [id, words] of [['scene', 'Background'], ['picture', 'Picture']]) {
+    const b = el('button', '', words);
+    b.setAttribute('aria-pressed', lookPart === id);
+    b.onclick = () => { lookPart = id; drawLook(true); };
+    part.append(b);
+  }
+  pane.append(part);
+  // 2. Apply to: the levels, each with its own value; the one the Floor shows marked
+  const value = level => lookPart === 'picture' ? (given ? catalog.pictures[given].name : LW.from(taken && taken.icon ? 'capture' : 'model'))
+    : level === 'block' ? (ownScene ? catalog.scenes[ownScene].name : LW.follows(whole, word))
+    : level === 'preset' ? (whole ? catalog.scenes[whole].name : LW.none) : (catalog.scenes[defaultScene(block)] || {}).name || '';
+  const showing = lookPart === 'picture' ? 'block' : {own: 'block', preset: 'preset', default: 'kind'}[from.from];
+  const apply = el('div', 'apply'), row = el('div', 'levels' + (levels.length === 1 ? ' one' : ''));
+  for (const level of levels) {
+    // (label, then value: each one line; the level the Floor shows: a dot before the label, "· showing" after the value)
+    const b = el('button'), name = el('b'), line = el('small');
+    const shown = levels.length > 1 && level === showing;
+    if (shown) name.append(el('i', 'dot'));
+    name.append(el('span', 'lvl', LW.level(level, word)));
+    line.append(el('span', 'val', value(level)));
+    if (shown) line.append(el('span', 'showing', LW.showing));
+    b.setAttribute('aria-pressed', lookLevel === level);
+    b.append(name, line);
+    b.onclick = () => { lookLevel = level; drawLook(true); };
+    row.append(b);
+  }
+  apply.append(el('span', 'label', 'Apply to'), row);
+  pane.append(apply);
+  // 3. the hint, and a look kept at this number under another name
+  const hint = el('p', 'lead lookhint', LW.hint(lookLevel, lookPart, word));
+  if (kept && !mine) {
+    const take = el('button', '', 'Use it for this preset'); take.onclick = () => ask('look', {scope: 'preset', preset: presetRef(), adopt: true});
+    hint.append(el('br'), 'A look was kept at this number for “' + kept.name + '”. ', take);
+  }
+  pane.append(hint);
+  // 4. one grid: the chosen level's value marked; a click sets it at that level
   if (lookPart === 'scene') {
-    pane.append(heading('Background', from.from === 'own' ? 'chosen for this block' : from.from === 'preset' ? 'from this preset' : 'the ' + (m.category || 'block') + ' default',
-                        from.from === 'own' ? [mine && mine.scene ? "Use the preset's" : 'Use the default', () => change({scene: null})] : null));
-    pane.append(sceneGrid(from.name, name => change({scene: name}), {marked: under, mark: mine && usable(mine.scene) ? 'Preset' : 'Default'}));
+    if (lookLevel === 'block') pane.append(sceneGrid(ownScene, name => change({scene: name}), {none: LW.clear('block', whole, word)}));
+    else if (lookLevel === 'preset') pane.append(sceneGrid(whole, name => ask('look', {scope: 'preset', preset: presetRef(), scene: name}), {none: LW.clear('preset')}));
+    else pane.append(sceneGrid(defaultScene(block), name => ask('look', {scope: 'default', category: kind.key, scene: name})));
+    // 5. only for the whole preset with block looks in it
+    if (lookLevel === 'preset' && mine && Object.keys(mine.blocks || {}).length) {
+      const clear = el('button', 'linkish', LW.clearPreset); clear.onclick = () => ask('look', {scope: 'preset', preset: presetRef(), clear: true}); pane.append(clear);
+    }
     return;
   }
-  pane.append(heading('Picture', given ? 'chosen for this block' : taken ? "the capture's own picture" : "the model's own picture",
-                      given ? ['Use its own', () => change({picture: null})] : null));
   const search = el('input'); search.type = 'search'; search.placeholder = 'Search the pictures'; search.value = lookFind; search.spellcheck = false;
   const pics = el('div', 'pics'), group = isNam(block) ? 'NAM' : m.category;
   const fill = () => {
     const query = search.value.trim().toLowerCase();
     lookFind = search.value;
     const all = Object.entries(catalog.pictures || {}).filter(([, p]) => !query || p.name.toLowerCase().includes(query));
-    const list = (query ? all : all.filter(([id, p]) => p.group === group || id === shownId)).slice(0, 80);   // its own kind first; a search looks through all
+    // its own picture first, then its kind's; a search looks through all
+    const list = (query ? all : all.filter(([id, p]) => p.group === group || id === shownId || id === mineId)).sort(([a], [b]) => (b === mineId) - (a === mineId)).slice(0, 80);
     pics.replaceChildren(...list.map(([id, p]) => {
-      const cell = el('button', id === shownId ? 'cur' : ''); cell.title = p.name;
+      const cell = el('button', id === shownId ? 'cur' : ''); cell.title = id === mineId ? p.name + ' (its own)' : p.name;
       cell.append(thumb(p.urls));
-      cell.onclick = () => change({picture: id === ownPictureId(block) ? null : id});
+      cell.onclick = () => change({picture: id === mineId ? null : id});
       return cell;
     }));
     if (!list.length) pics.append(el('p', 'lead', 'Nothing matches that search.'));
@@ -948,98 +1127,42 @@ function lookBlockTab(pane, block) {
   search.oninput = fill; fill();
   pane.append(search, pics);
 }
-function lookPresetTab(pane, block) {
-  if (!presetKey()) { pane.append(el('p', 'lead', 'HX Edit has not said which preset this is yet.')); return; }
-  const mine = presetLook(), kept = keptLook();
-  pane.append(el('p', 'who', presetTitle()));
-  if (kept && !mine) {                                       // a look is kept at this number under another name
-    const note = el('p', 'lead', 'A look was saved at this number for "' + kept.name + '". '), take = el('button', '', 'Use it for this preset');
-    take.onclick = () => ask('look', {scope: 'preset', preset: presetRef(), adopt: true});
-    note.append(take); pane.append(note);
-  }
-  pane.append(el('p', 'lead', 'This preset only. A block with a look of its own keeps it.'));
-  // One background for the whole preset: a row that opens its choices, so the blocks below stay in view.
-  const whole = mine && usable(mine.scene), cats = el('div', 'cats'), row = el('button', whole ? 'changed' : ''), mark = el('img');
-  row.setAttribute('aria-expanded', lookKind === 'preset');
-  mark.alt = ''; if (whole) mark.src = sceneThumb(whole); else mark.style.visibility = 'hidden';
-  row.append(el('span', '', 'Whole preset'), mark, el('span', '', whole ? catalog.scenes[whole].name : 'By kind of block'));
-  row.onclick = () => { lookKind = lookKind === 'preset' ? null : 'preset'; drawLook(true); };
-  cats.append(row);
-  if (lookKind === 'preset') cats.append(sceneGrid(whole, name => ask('look', {scope: 'preset', preset: presetRef(), scene: name}), {none: 'By kind of block'}));
-  pane.append(heading('Background'), cats);
-  pane.append(heading('Blocks in this preset'));
-  const rows = el('div', 'blocks');
-  for (const item of ordered().flat().filter(b => b.id !== 'split' && b.id !== 'join')) {
-    const m = model(item), taken = capture(item), from = sceneOf(item);
-    // (the dot after the name is the background's, as the tag is; a picture of its own shows as the picture itself)
-    const row = el('button', (item === block ? 'cur' : '') + (from.from !== 'default' ? ' changed' : '')), text = el('span');
-    row.title = "Change this block's look";
-    const title = el('b'); title.append(el('span', '', taken ? taken.name : m.name));
-    const under = el('small', '', kindOf(item) || 'Block');
-    text.append(title, under);
-    const bg = el('img', 'bg'); bg.alt = ''; bg.loading = 'lazy'; bg.src = sceneThumb(from.name);
-    // The tag beside the background speaks for the background alone.
-    const tag = el('span', 'tag ' + from.from, from.from === 'own' ? 'Its own' : from.from === 'preset' ? 'Preset' : 'Default');
-    tag.title = 'Its background: ' + (from.from === 'own' ? 'chosen for this block' : from.from === 'preset' ? "this preset's" : 'the default for its kind');
-    row.append(thumb(pictures(item), 'g'), text, bg, tag);
-    row.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6 6l-4.5 4.5"/></svg>');
-    row.onclick = () => { lookTab = 'block'; lookPart = 'scene'; ask('select', {dsp: item.dsp, id: item.id}); drawLook(true); };
-    rows.append(row);
-  }
-  pane.append(rows);
-  if (mine) { const clear = el('button', 'linkish', 'Put this preset back on the defaults'); clear.onclick = () => ask('look', {scope: 'preset', preset: presetRef(), clear: true}); pane.append(clear); }
-}
-function lookDefaultsTab(pane) {
-  pane.append(el('p', 'lead', 'What every preset starts from: one background for each kind of block. The Floor look page edits the same choices.'));
-  const cats = el('div', 'cats');
-  let moved = 0;                                             // how many kinds are not on their starting background
-  for (const [key, label] of [...look.categories, ['default', 'Everything else']]) {
-    const now = key === 'default' ? usable(look.assign.default) : usable(look.assign.category[key]) || usable(look.assign.default);
-    const starting = key === 'default' ? look.factory.default : look.factory.category[key];
-    const changed = !!usable(starting) && now !== starting;
-    if (changed) moved++;
-    const row = el('button', changed ? 'changed' : ''); row.setAttribute('aria-expanded', lookKind === key);
-    row.title = changed ? 'Changed from ' + catalog.scenes[starting].name + '. Click to choose.' : '';
-    const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = sceneThumb(now);
-    row.append(el('span', '', label), img, el('span', '', now ? catalog.scenes[now].name : ''));
-    row.onclick = () => { lookKind = lookKind === key ? null : key; drawLook(true); };
-    cats.append(row);
-    if (lookKind === key) cats.append(sceneGrid(now, name => ask('look', {scope: 'default', category: key, scene: name}), {marked: starting}));
-  }
-  pane.append(cats);
-  pane.append(heading('Capture pictures'));
-  pane.append(el('p', 'lead', "A NAM capture's picture is chosen on its row in the NAM library. It is the same in every preset unless a preset gives that capture another."));
-  if (moved) {                                               // (a dot marks each one; its outlined background puts just that one back)
-    const back = el('button', 'linkish', 'Put every default back'); back.onclick = () => ask('look', {scope: 'default', reset: true});
-    pane.append(back);
-  }
+// The kind a block counts as among the defaults (a NAM block is an amp): its key and how the words say it
+function kindOfLook(block) {
+  const key = isNam(block) ? 'amp' : model(block).key || '', found = look && look.categories.find(([k]) => k === key);
+  return found ? {key, word: FloorPacks.lookWords.kindWord(key, found[1])} : {key: 'default', word: FloorPacks.lookWords.kindWord('default')};
 }
 function drawLook(force) {
   if (!lookOpen || !catalog || !state || !look) return;
   const block = current();
   // Only when something it shows has changed (not with every knob turn): its pictures and its scroll stay put.
-  const key = JSON.stringify([lookTab, lookPart, lookKind, presetKey(), state.preset && state.preset.name, block && [block.dsp, block.id, block.model, block.slot ?? 0],
-                              lookTab === 'defaults' ? look.assign : keptLook(), lookTab === 'preset' ? shownChain : '', (state.captures || []).length]);
+  const blockAt = JSON.stringify(block && [block.dsp, block.id]);
+  if (blockAt !== lookLevelAt) { lookLevelAt = blockAt; lookLevel = 'block'; }   // ("This block" again for every block selected)
+  const key = JSON.stringify([lookTab, lookPart, lookLevel, lookKind, presetKey(), state.preset && state.preset.name, block && [block.dsp, block.id, block.model, block.slot ?? 0],
+                              look.assign, keptLook(), (state.captures || []).length]);
   if (!force && key === shownLook) return;
   // The same tab on the same block of the same preset keeps its scroll; anything else starts at the top.
   const pane = $('lookPane'), at = JSON.stringify([lookTab, presetKey(), block && [block.dsp, block.id]]), keep = at === shownLookAt ? pane.scrollTop : 0;
   const typing = document.activeElement && document.activeElement.type === 'search' && pane.contains(document.activeElement);
   shownLook = key; shownLookAt = at;
-  document.querySelectorAll('.scope button').forEach(tab => tab.setAttribute('aria-selected', tab.dataset.tab === lookTab));
+  // the header: the block, its kind and the preset; the one Art packs button (pressed while it is open)
+  const who = $('lookWho'), packs = $('lookPacks');
+  who.querySelector('h2').textContent = lookTab === 'packs' ? 'Art packs' : block ? (capture(block) ? capture(block).name : model(block).name) : 'Look';
+  who.querySelector('small').textContent = lookTab === 'packs' ? 'Pictures for every model'
+    : block && presetKey() ? ((look.categories.find(([k]) => k === kindOfLook(block).key) || [0, 'Block'])[1] + ' · in ' + presetTitle()) : '';
+  packs.firstChild.textContent = lookTab === 'packs' ? 'Back to the look' : 'Art packs';
+  packs.setAttribute('aria-pressed', lookTab === 'packs');
   pane.textContent = '';
   $('look').classList.toggle('packs', lookTab === 'packs');
-  if (lookTab === 'block') lookBlockTab(pane, block); else if (lookTab === 'preset') lookPresetTab(pane, block);
-  else if (lookTab === 'packs') pane.append(packsBox.el); else lookDefaultsTab(pane);
-  $('lookNote').textContent = presetKey() && presetLook()
-    ? "This preset's look shows here, and on the Floor once HX Edit closes."
-    : 'Save writes the defaults to the file the Floor reads at its next picture update.';
+  if (lookTab === 'packs') pane.append(packsBox.el); else lookBlockTab(pane, block);
+  lookNote();
   pane.scrollTop = keep;
   if (typing) { const search = pane.querySelector('input[type=search]'); if (search) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); } }
 }
 function openLook() {
   if (!look) return;
   closePicker();
-  lookOpen = true; lookTab = current() ? 'block' : 'preset'; lookPart = 'scene'; lookFind = ''; lookKind = null;   // first: the block you are looking at
+  lookOpen = true; lookTab = 'block'; lookPart = 'scene'; lookLevel = 'block'; lookFind = ''; lookKind = null;   // the block you are looking at
   const panel = $('look'); panel.classList.add('open'); panel.inert = false;
   app.classList.add('looking'); $('lookButton').setAttribute('aria-expanded', 'true'); $('lookButton').setAttribute('aria-pressed', 'true');
   drawLook(true); place();
@@ -1142,6 +1265,7 @@ function render() {
   $('hint').hidden = !!block;
   drawBar();
   drawChain();
+  drawMetro();
   $('lookButton').hidden = !look;
   if (!block) {
     closePicker();
@@ -1149,7 +1273,7 @@ function render() {
       : state.blocks.some(block => /^block/.test(block.id)) ? 'Select a block above, or on the Floor.'
       : 'This preset has no blocks yet. Pick its input or output above, or add a block in the editor.';
     app.classList.remove('off'); app.style.setProperty('--tint', '152 152 152');
-    showScene(null); shownKey = ''; shownPicture = '';
+    showScene(null); if (!metro.open) shownKey = ''; shownPicture = '';
     drawLook();
     return;
   }
@@ -1158,11 +1282,12 @@ function render() {
   app.classList.toggle('off', !block.enabled);
   $('cat').textContent = kindOf(block) || 'Block';              // a NAM block says which kind of capture it plays
   $('modelName').textContent = m.name;
-  $('captureButton').hidden = !taken; $('captureName').textContent = taken ? taken.name : '';
+  // (the NAM A2 Full on a store build: its button also while its Model is not read, to pick one)
+  $('captureButton').hidden = !taken && !storeFull(block); $('captureName').textContent = taken ? taken.name : storeFull(block) ? 'Model not read yet' : '';
   const title = $('cat').parentElement;                       // a NAM block: its capture's name is the big line
   title.classList.toggle('named', !!taken);
   title.style.setProperty('--fit', taken ? Math.max(.52, Math.min(1, 20 / taken.name.length)).toFixed(3) : 1);
-  $('modelButton').disabled = !/^block/.test(block.id);          // an input or an output is not a model to change
+  $('modelButton').disabled = !/^block/.test(block.id) || isFullEngine(block);   // an input or an output is not a model to change (nor the Full's engine)
   if (picking) fillPicker();
   showScene(sceneOf(block).name); showGear(block); drawDeck(block); drawFloor(block);
   drawLook();
@@ -1170,12 +1295,14 @@ function render() {
 function receive(message) {
   if (!message || typeof message !== 'object') return;
   if (message.type === 'catalog') { catalog = message.catalog; shownKey = ''; shownPicture = ''; shownChain = ''; }
-  else if (message.type === 'state') state = message.state;
+  else if (message.type === 'state') { state = message.state; if (metro.open && selectedWord() !== metroAt) metro.toggle(false); }
+  else if (message.type === 'metronome') { metro.set(message.metronome); return; }
   else if (message.type === 'dsp') { dsp = message.dsp; drawDsp(); return; }
+  else if (message.type === 'store') takeStore(message.store);
   else if (message.type === 'floor') { floorState(message.floor); return; }
   else if (message.type === 'look') look = message.look;      // (the scene, the gear and the strip each know when they differ)
   else if (message.type === 'notice') { toast(message.text); return; }
-  else if (message.type === 'shown') { visible = message.shown === true; if (visible) place(); else { closePicker(); closeSnapshots(); closePresets(); closeLook(); $('toast').hidden = true; } return; }
+  else if (message.type === 'shown') { visible = message.shown === true; if (visible) place(); else { metro.toggle(false); closePicker(); closeSnapshots(); closePresets(); closeLook(); $('toast').hidden = true; } return; }
   else return;
   render();
 }
@@ -1186,6 +1313,8 @@ addEventListener('dragstart', event => event.preventDefault());
 window.focusReceive = receive;                                  // (tests feed the page through this)
 
 $('back').onclick = () => ask('exit');
+$('metro').onclick = () => { metroAt = selectedWord(); metro.toggle(!metro.open); };
+addEventListener('focus', () => { if (visible) metro.focused(); });
 $('undo').onclick = () => ask('undo');
 $('redo').onclick = () => ask('redo');
 $('snapButton').onclick = () => {
@@ -1204,21 +1333,24 @@ $('captureButton').onclick = () => picking === 'capture' ? closePicker() : openP
 $('pickerClose').onclick = closePicker;
 $('lookButton').onclick = () => lookOpen ? closeLook() : openLook();
 $('lookClose').onclick = closeLook;
-$('lookSave').onclick = () => ask('lookSave');
 // Art packs (floor_packs.js, the same as every Floor look's): the fourth tab, and its one line in the header (up to date,
 // look changed: Apply now, behind). One state from the launcher, {type: "floor"}; clicks go back as "floor".
 const floorAsk = (doing, more) => ask('floor', {do: doing, ...(more || {})});
 const packsBox = FloorPacks.ArtPacks(floorAsk);
-const floorChip = FloorPacks.FloorChip(floorAsk, {openPacks: () => { lookTab = 'packs'; lookKind = null; drawLook(true); }});
+const floorChip = FloorPacks.FloorChip(floorAsk, {ownPacks: true});   // (the panel's one Art packs button)
 const packsDot = document.createElement('span'); packsDot.className = 'ap-tabdot'; packsDot.hidden = true;
-document.querySelector('.scope [data-tab=packs]').append(packsDot);
+$('lookPacks').append(packsDot);
+$('lookPacks').onclick = () => { lookTab = lookTab === 'packs' ? 'block' : 'packs'; lookKind = null; drawLook(true); };
 $('lookChip').replaceWith(floorChip.el); floorChip.el.id = 'lookChip';
+let floorNow = null;                                           // (the last Art packs state: whether the live look runs)
 function floorState(floor) {
+  floorNow = floor;
   packsBox.set(floor); floorChip.set(floor);
   packsDot.hidden = !FloorPacks.tabDot(floor);
+  lookNote();
 }
-// (a row left open on a tab is closed when the tab is left: coming back, the tab reads from the top again)
-document.querySelectorAll('.scope button').forEach(tab => { tab.onclick = () => { lookTab = tab.dataset.tab; lookKind = null; drawLook(true); }; });
+// What the open tab changes on the Floor, with the live look on or off (floor_packs.js tabNote has the words)
+function lookNote() { $('lookNote').textContent = lookTab === 'packs' ? '' : FloorPacks.lookWords.note(lookLevel, floorNow); }
 $('pickerSearch').oninput = () => { fillPicker(); $('pickerRows').scrollTop = 0; };
 scene.addEventListener('pointerdown', e => { if (picking && !e.target.closest('.picker')) closePicker(); });
 $('floorToggle').onclick = e => {
@@ -1243,11 +1375,22 @@ scene.addEventListener('pointermove', e => {
   leanTo((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1);
 });
 scene.addEventListener('pointerleave', () => leanTo(0, 0));
+// Ctrl+Z: Undo; Ctrl+Y or Ctrl+Shift+Z: Redo (Windows' and HX Edit's own), as the Undo and Redo buttons (the pane's
+// browser keys are off, so nothing else takes them; the redo keys in HX Edit's own window: focus_view.js redoKey, its
+// Ctrl+Z HX Edit's own). One press, one step. A text box keeps its own. {action, key} or null
+function undoKey(e) {
+  const key = String(e.key).toLowerCase();
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  if (key === 'z') return e.shiftKey ? {action: 'redo', key: 'ctrl+shift+z'} : {action: 'undo', key: 'ctrl+z'};
+  return key === 'y' && !e.shiftKey ? {action: 'redo', key: 'ctrl+y'} : null;
+}
 addEventListener('keydown', e => {
+  const step = undoKey(e);
+  if (step && visible && !e.target.closest('input, textarea')) { e.preventDefault(); if (!e.repeat) ask(step.action, {key: step.key}); return; }
   if (e.key !== 'Escape' || !visible) return;
   if (!$('snapList').hidden) closeSnapshots();
   else if (!$('presetList').hidden) closePresets();
-  else if (picking) closePicker(); else if (lookOpen) closeLook(); else ask('exit');          // Escape closes a list first, then Focus Mode
+  else if (picking) closePicker(); else if (lookOpen) closeLook(); else if (metro.open) metro.toggle(false); else ask('exit');          // Escape closes a list first, then Focus Mode
 });
 addEventListener('resize', place);
 </script>

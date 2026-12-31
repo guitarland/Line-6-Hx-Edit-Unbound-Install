@@ -114,18 +114,6 @@ class FirstLaunchTests(unittest.TestCase):
 class ScriptTests(unittest.TestCase):
     """I5: setup.ps1 and start.ps1 at the repository's root."""
 
-    def test_inno_uses_a_portable_runtime_instead_of_the_development_venv(self):
-        installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        launcher = (ROOT / 'HX-Edit-Unbound-Launcher.cs').read_text(encoding='utf-8-sig')
-        self.assertNotIn('Source: ".venv\\*"', installer)
-        self.assertIn('DestDir: "{app}\\runtime"', installer)
-        self.assertIn('"runtime"', launcher)
-
-    def test_inno_does_not_auto_launch_and_sets_icon(self):
-        installer = (REPO / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        self.assertIn('IconFilename: "{app}\\HX-Edit-Unbound.ico"', installer)
-        self.assertIn('Flags: shellexec nowait postinstall skipifsilent', installer)
-
     def test_setup_checks_and_installs_what_the_docs_name(self):
         setup = (REPO / 'setup.ps1').read_text(encoding='utf-8')
         self.assertTrue(setup.isascii())
@@ -134,7 +122,7 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("$ConverterCommit = 'c94834768546393420692794fdbb27c9cc31d718'", setup)
         self.assertIn("$Packages = @('frida==17.5.2', 'msgpack==1.2.4', 'numpy', 'pillow==13.0.0', 'sounddevice==0.5.6', "
                       "'soundfile==0.14.0',\n              'pyusb==1.3.1', 'libusb-package==1.0.30.1')", setup)
-        self.assertIn(r"'helix-floor\floor\auto\floor_look.py'", setup)       # Send to Floor's tools, next to this folder
+        self.assertIn("$FloorTools = Join-Path (Split-Path -Parent $Here) 'hx-unbound-floor'", setup)  # Send to Floor's tools
         self.assertIn("[string]$ArtTag = 'gear-art-2026-11-22'", setup)
         self.assertIn("$ArtPacks = @('helix-gear-art', 'nam-gear-art', 'focus-backgrounds')", setup)
         self.assertIn("$KeyFile = Join-Path $SettingsFolder 'tone3000-publishable-key'", setup)
@@ -143,8 +131,7 @@ class ScriptTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        gitignore = (REPO / '.gitignore') if (REPO / '.gitignore').exists() else (REPO.parent / '.gitignore')
-        self.assertIn('.venv/', gitignore.read_text(encoding='utf-8'))
+        self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
         # counts as a failure there even when redirected; each step checks its own exit code instead)
         self.assertIn("$ErrorActionPreference = 'Continue'", setup)
@@ -154,8 +141,7 @@ class ScriptTests(unittest.TestCase):
     def test_start_launches_the_full_set_and_refuses_with_hx_edit_open(self):
         start = (REPO / 'start.ps1').read_text(encoding='utf-8')
         self.assertTrue(start.isascii())
-        self.assertIn("else { @('--unbound') }", start)
-        self.assertIn("$Arguments = @(\"`\"$Launcher`\"\") + $HardwareArguments", start)
+        self.assertIn("$Arguments = @(\"`\"$Launcher`\"\", '--unbound')", start)
         self.assertIn("$_.ProcessName -in @('HX Edit', 'HX Edit NAM')", start)
         self.assertIn('HX Edit is open. Close it, then run .\\start.ps1 again.', start)
         self.assertLess(start.index('if ($DryRun)'), start.index('Start-Process'))
@@ -172,19 +158,10 @@ class ScriptTests(unittest.TestCase):
             self.assertIn('Run .\\setup.ps1 first.', first.stdout)
             (folder / '.venv' / 'Scripts').mkdir(parents=True)
             (folder / '.venv' / 'Scripts' / 'pythonw.exe').write_bytes(b'')
-            fake_home = folder / 'fake_py_home'
-            fake_home.mkdir()
-            (fake_home / 'pythonw.exe').write_bytes(b'')
-            (folder / '.venv' / 'pyvenv.cfg').write_text(f'home = {fake_home}\n', encoding='utf-8')
             second = run()
             self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
             self.assertIn('Would start: ', second.stdout)
             self.assertIn('start-hx-edit-nam.pyw" --unbound', second.stdout)
-            (folder / 'runtime').mkdir()
-            (folder / 'runtime' / 'pythonw.exe').write_bytes(b'')
-            portable = run()
-            self.assertEqual(portable.returncode, 0, portable.stdout + portable.stderr)
-            self.assertIn(str(folder / 'runtime' / 'pythonw.exe'), portable.stdout)
 
 
 if __name__ == '__main__':

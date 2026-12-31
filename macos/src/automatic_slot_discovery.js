@@ -95,7 +95,7 @@ function createAutomaticSlotDiscovery(api) {
       if(closed || !present || blocked)return;
       if(pending && api.now()>=pending.deadline){fail('discovery-timeout');return;}
       if(!(requested||recall) || (sessionActive&&!allowWhileBrowsing))return;
-      if(!snapshot || snapshot.device!==0x210001 || snapshot.busy)return;
+      if(!snapshot || (snapshot.device!==0x210001 && snapshot.device!==0x210004) || snapshot.busy)return;
       if(!Array.isArray(snapshot.slots) || snapshot.slots.some((s,i,a)=>!Number.isInteger(s)||s<1||s>127||a.indexOf(s)!==i)){
         fail('invalid-inventory');return;
       }
@@ -143,6 +143,8 @@ function createAutomaticSlotDiscovery(api) {
       // Only a requested pass makes later changed slots rechecked by themselves (verifiedOnce).
       if(slot===undefined){verifiedOnce=verifiedOnce||requested;requested=false;recall=false;allowWhileBrowsing=false;
         fresh=false;force.clear();
+        // (the rows this steady list shows empty: what this PC remembered there is gone, emptied while it was closed too)
+        if(Array.isArray(snapshot.empty))api.settled?.(snapshot.empty);
         status(unidentified.size || snapshot.excluded>0 ? 'complete-partial' : 'complete');return;}
       // A recall pass never reads back: what it accepted stays checked for the next request.
       if(!requested){recall=false;return;}
@@ -193,6 +195,7 @@ function installAutomaticSlotDiscovery(namView, observer, options={}) {
     export:(request,snapshot)=>namView.exportDiscoverySlot(request,snapshot,observer.automaticSubmit),
     remembered:(slot,name)=>namView.acceptRememberedSlot?.(slot,name)===true,
     learned:(slot,status,name,contentId)=>namView.rememberSlot?.(slot,status,name,contentId),
+    settled:empty=>namView.forgetEmptiedSlots?.(empty),
     changed:slots=>slots===null?observer.inventoryChanged():observer.slotsChanged(slots)
   });
   const hook=Interceptor.attach(win.getExportByName('DispatchMessageW'),{
@@ -211,7 +214,8 @@ function installAutomaticSlotDiscovery(namView, observer, options={}) {
         coordinator.tick(null); // Deadline bookkeeping does not need native rows.
         if(coordinator.needsSnapshot()){
           if(!observer.available())coordinator.fault('native-observer-unavailable');
-          else coordinator.tick(namView.discoverySnapshot(observer.revision()));
+          // (none while a click's store session goes through HX Edit: namView.setFloorStorePause, floor_store_live.js)
+          else if(!namView.floorStorePaused?.())coordinator.tick(namView.discoverySnapshot(observer.revision()));
         }
         // The last tick commits display evidence after its snapshot. Also
         // present idle invalidations/metadata without requesting a new scan.
