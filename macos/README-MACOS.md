@@ -23,10 +23,10 @@ This folder is **100% standalone** and provides everything needed to install, ru
 On macOS (or via the root `.github/workflows/build-macos.yml` workflow on `macos-14`), run:
 
 ```bash
-bash macos/build-macos-dmg.sh 1.2.0
+bash macos/build-macos-dmg.sh 1.2
 ```
 
-This creates `HX-Edit-Unbound-Setup-1.2.0-macOS.pkg` and `HX-Edit-Unbound-Setup-1.2.0-macOS.dmg` in `dist/`.
+This creates `HX-Edit-Unbound-Setup-1.2-macOS.pkg` and `HX-Edit-Unbound-Setup-1.2-macOS.dmg` in `dist/`.
 
 ## Compatibility on macOS
 

@@ -100,7 +100,7 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
 
 ### 2. Windows (`windows/`)
 1. Install official **Line 6 HX Edit 3.82** (with Line 6 USB driver). *(If running from source scripts instead of the compiled installer, also install **Python 3.10+ 64-bit**.)*
-2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.exe` — includes a self-contained Python 3.13 runtime, optional English PDF manual, and optional NAM training check), or set up directly from [`windows/`](windows/) in PowerShell:
+2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.1.2.exe` — includes a self-contained Python 3.13 runtime, optional English PDF manual, and optional NAM training check), or set up directly from [`windows/`](windows/) in PowerShell:
    ```powershell
    cd windows
    .\setup.ps1

@@ -10,7 +10,7 @@
 <section class="cover">
   <h1>HX Edit Unbound</h1>
   <p class="sub">Manuel macOS : installation, utilisation et compatibilité</p>
-  <p>Installeur macOS 1.2.0 &middot; décembre 2026 &middot; édition française</p>
+  <p>Installeur macOS 1.2 &middot; décembre 2026 &middot; édition française</p>
   <img src="../screenshots/picker-showcase.png" alt="Le Workbench avec le sélecteur de blocs ouvert">
   <div class="warn" style="text-align:left;margin-top:12px;">
     <b>Version macOS expérimentale (générée sous Windows, non encore testée sur Mac physique).</b><br>
@@ -149,8 +149,8 @@
 <pre>bash macos/setup-macos.sh --silent --lang fr --dir "$HOME/Applications/HX Edit Unbound" --desktop --no-training --art no --key skip</pre>
 <h3>Fabriquer un vrai <code>.pkg</code> et un vrai <code>.dmg</code> sur Mac (ou CI)</h3>
 <p>Depuis un Mac dans le dossier <code>macos/</code> du projet :</p>
-<pre>bash macos/build-macos-dmg.sh 1.2.0</pre>
-<p>Le script produit <code>dist/HX-Edit-Unbound-Setup-1.2.0-macOS.pkg</code> (assistant graphique natif macOS via <code>pkgbuild</code> / <code>productbuild</code>) et <code>dist/HX-Edit-Unbound-Setup-1.2.0-macOS.dmg</code> (image disque <code>hdiutil</code>). Un workflow GitHub Actions prêt à l'emploi (<code>.github/workflows/build-macos.yml</code>) permet aussi de générer ces fichiers sur un runner <code>macos-14</code> sans posséder de Mac physique.</p>
+<pre>bash macos/build-macos-dmg.sh 1.2</pre>
+<p>Le script produit <code>dist/HX-Edit-Unbound-Setup-1.2-macOS.pkg</code> (assistant graphique natif macOS via <code>pkgbuild</code> / <code>productbuild</code>) et <code>dist/HX-Edit-Unbound-Setup-1.2-macOS.dmg</code> (image disque <code>hdiutil</code>). Un workflow GitHub Actions prêt à l'emploi (<code>.github/workflows/build-macos.yml</code>) permet aussi de générer ces fichiers sur un runner <code>macos-14</code> sans posséder de Mac physique.</p>
 <h3>Mise à jour et désinstallation</h3>
 <p>Relancez simplement <code>Installer HX Edit Unbound.command</code> par-dessus l'installation existante pour mettre à jour les fichiers du programme. Pour désinstaller, double-cliquez sur <code>Desinstaller HX Edit Unbound.command</code> (ou exécutez <code>bash macos/uninstall-macos.sh</code>) : l'application et ses scripts sont supprimés, mais votre bibliothèque et votre clé dans <code>~/Library/Application Support/HX Edit NAM</code> sont conservées.</p>
 

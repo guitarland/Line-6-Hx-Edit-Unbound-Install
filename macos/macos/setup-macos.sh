@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_VERSION="1.2.0"
+APP_VERSION="1.2"
 APP_NAME="HX Edit Unbound"
 FIRMWARE_REPO="https://github.com/andreidevs/helix-lt-nam.git"
 FIRMWARE_COMMIT="c94834768546393420692794fdbb27c9cc31d718"

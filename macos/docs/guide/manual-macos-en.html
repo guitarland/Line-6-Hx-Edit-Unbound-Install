@@ -10,7 +10,7 @@
 <section class="cover">
   <h1>HX Edit Unbound</h1>
   <p class="sub">macOS Manual: Setup, Usage &amp; Compatibility</p>
-  <p>macOS Installer 1.2.0 &middot; December 2026 &middot; English Edition</p>
+  <p>macOS Installer 1.2 &middot; December 2026 &middot; English Edition</p>
   <img src="../screenshots/picker-showcase.png" alt="The Workbench with the block picker open">
   <div class="warn" style="text-align:left;margin-top:12px;">
     <b>Experimental macOS build (packaged on Windows, not yet tested on physical Mac hardware).</b><br>
@@ -149,8 +149,8 @@
 <pre>bash macos/setup-macos.sh --silent --lang en --dir "$HOME/Applications/HX Edit Unbound" --desktop --no-training --art no --key skip</pre>
 <h3>Building a native <code>.pkg</code> and <code>.dmg</code> on Mac (or CI)</h3>
 <p>On macOS inside the <code>macos/</code> folder, run:</p>
-<pre>bash macos/build-macos-dmg.sh 1.2.0</pre>
-<p>This generates <code>dist/HX-Edit-Unbound-Setup-1.2.0-macOS.pkg</code> (standard macOS Installer package via <code>pkgbuild</code> / <code>productbuild</code>) and <code>dist/HX-Edit-Unbound-Setup-1.2.0-macOS.dmg</code> (disk image via <code>hdiutil</code>). A ready-to-use GitHub Actions workflow (<code>.github/workflows/build-macos.yml</code>) can also build them on a <code>macos-14</code> runner without needing a physical Mac.</p>
+<pre>bash macos/build-macos-dmg.sh 1.2</pre>
+<p>This generates <code>dist/HX-Edit-Unbound-Setup-1.2-macOS.pkg</code> (standard macOS Installer package via <code>pkgbuild</code> / <code>productbuild</code>) and <code>dist/HX-Edit-Unbound-Setup-1.2-macOS.dmg</code> (disk image via <code>hdiutil</code>). A ready-to-use GitHub Actions workflow (<code>.github/workflows/build-macos.yml</code>) can also build them on a <code>macos-14</code> runner without needing a physical Mac.</p>
 <h3>Updating &amp; Uninstalling</h3>
 <p>Re-run <code>Installer HX Edit Unbound.command</code> over an existing installation to update program files cleanly. To uninstall, double-click <code>Desinstaller HX Edit Unbound.command</code> (or run <code>bash macos/uninstall-macos.sh</code>): the app bundle, scripts, and Desktop shortcut are removed while keeping your captures and settings in <code>~/Library/Application Support/HX Edit NAM</code>.</p>
 
