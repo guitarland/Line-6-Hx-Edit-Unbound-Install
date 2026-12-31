@@ -1555,7 +1555,13 @@ class FloorActions:
             for d in search_dirs:
                 if d.is_dir():
                     try:
-                        candidates.extend(p for p in d.rglob('*.live.json') if p.is_file())
+                        candidates.extend(p for p in d.glob('*.live.json') if p.is_file())
+                        for sub in d.iterdir():
+                            if sub.is_dir() and not sub.name.startswith('.') and sub.name != 'node_modules':
+                                try:
+                                    candidates.extend(p for p in sub.glob('*.live.json') if p.is_file())
+                                except OSError:
+                                    pass
                     except OSError:
                         pass
             candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
@@ -1596,7 +1602,7 @@ class FloorActions:
             msg = prefix + ' | '.join(issues)
         self.base = None
         self.last_diag = {'ok': not issues, 'repaired': repaired, 'issues': issues,
-                          'needsLiveJson': needs_live, 'message': msg}
+                          'needsLiveJson': needs_live, 'message': msg, 'at': round(time.time(), 3)}
         self.say(msg)
         return dict(self.last_diag)
 

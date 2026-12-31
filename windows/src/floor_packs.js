@@ -468,7 +468,7 @@
     options = options || {};
     style();
     const el = make('div', 'apk');
-    const local = {confirm: false, applyAsk: false, sheet: false, changed: false, choice: null};
+    const local = {confirm: false, applyAsk: false, sheet: false, changed: false, choice: null, diagBusy: false};
     const btn = (a, primary) => {
       const cls = options.button ? options.button + (primary ? ' pri' : '') : 'ap-btn' + (primary ? ' ap-pri' : '') + (a.ghost || primary === false ? ' ap-ghost' : '');
       const b = make('button', cls, a.label);
@@ -486,6 +486,7 @@
       if (a.do === 'send') { local.confirm = false; draw(); send('send'); return; }
       if (a.do === 'use') { local.changed = true; local.choice = a.choice; draw(); send('use', {choice: a.choice}); return; }
       if (a.do === 'artGet') { send('artGet', {variant: a.variant}); return; }
+      if (a.do === 'diagnose') { local.diagBusy = true; draw(); send('diagnose'); return; }
       send(a.do);
     }
     const api = {el, state: null};
@@ -575,9 +576,9 @@
         for (const [k, w] of v.sheet.items) dl.append(make('dt', '', k), make('dd', '', w));
         const diagBox = make('div', 'ap-act');
         diagBox.style.marginTop = '12px';
-        diagBox.append(btn({do: 'diagnose', label: 'Diagnose & Repair (.live.json & USB)'}, false));
+        diagBox.append(btn({do: 'diagnose', label: local.diagBusy ? 'Checking…' : 'Diagnose & Repair (.live.json & USB)', disabled: local.diagBusy}, false));
         sheet.append(h, dl, diagBox);
-        if (v.sheet.diag && v.sheet.diag.message) {
+        if (!local.diagBusy && v.sheet.diag && v.sheet.diag.message) {
           const res = make('div', '');
           res.style.marginTop = '8px';
           res.style.display = 'flex';
@@ -593,6 +594,7 @@
       el.replaceChildren(...parts);
     }
     api.set = state => {
+      local.diagBusy = false;
       if (state && api.state && state.choice !== api.state.choice) local.changed = true;
       if (state && state.choice === local.choice) local.choice = null;
       api.state = state || null; draw();

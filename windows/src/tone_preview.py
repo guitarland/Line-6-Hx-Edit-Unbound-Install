@@ -1995,13 +1995,12 @@ class TonePreview:
                     elif command == 'floorRestarted' and self.library:
                         floor().restarted()
                     elif command == 'floorDiagnose' and self.library:
-                        floor().diagnose_and_repair()
-                        if look_page:
-                            show_card()
+                        res = floor().diagnose_and_repair()
+                        status(res['message'])
                     elif command == 'floorPickLiveJson' and self.library:
-                        floor().pick_live_json()
-                        if look_page:
-                            show_card()
+                        res = floor().pick_live_json()
+                        if res:
+                            status(res['message'])
                     elif command in ('level', 'levelOpen') and self.level:
                         try:
                             level_open()
