@@ -156,8 +156,8 @@ class Window:
             last = {'event': 'cancelled', 'message': 'Stopped.'}
         if self.check and not (last.get('event') == 'error' and last.get('busy')):
             floor_send.keep_reading(last, Path(self.args.record).parent)
-            last = {'event': 'look', 'message': {'status': 'Your Floor was read.'}.get(last.get('event'),
-                                                 last.get('message') or 'Your Floor could not be read.')}
+            if last.get('event') == 'status':
+                last = {'event': 'look', 'message': 'Your Floor was read.'}
         elif last.get('event') == 'done':
             floor_send.note_send(last, Path(self.args.record).parent)
         elif self.apply and floor_send.missing_slots(last) is not None:

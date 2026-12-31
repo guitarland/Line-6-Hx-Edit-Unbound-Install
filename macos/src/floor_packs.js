@@ -398,8 +398,8 @@
 
   function sheetView(s) {
     const c = s.connection || {}, last = c.last;
-    const why = {'not-connected': 'the Floor wasn’t connected', unsupported: 'its firmware doesn’t support Art packs',
-                 busy: 'HX Edit had the link', error: 'the Floor didn’t answer'};
+    const why = {'not-connected': 'the Floor wasn’t connected', unsupported: 'its firmware doesn’t support Art packs (check .live.json vs flashed firmware)',
+                 busy: 'HX Edit had the link', permission: 'USB access denied ([Errno 13]) — check USB permissions or close Line 6 apps', error: 'the Floor didn’t answer'};
     return {title: 'Floor connection', items: [
       ['Floor tools', c.tools ? 'Found.' : 'Not found. Run setup.ps1 again: it puts hx-unbound-floor next to this editor.'],
       ['USB packages', c.usb ? 'Found.' : 'Missing. Run setup.ps1 again.'],
@@ -569,9 +569,10 @@
       foot.append(make('span', '', v.foot), make('span', 'ap-sp'), check, conn);
       parts.push(foot);
       if (v.sheet) {
-        const sheet = make('div', 'ap-sheet'), h = make('h4', '', v.sheet.title), dl = make('dl'), close = make('button', 'ap-link', 'Close');
+        const sheet = make('div', 'ap-sheet'), h = make('h4', '', v.sheet.title), dl = make('dl'), diag = make('button', 'ap-link', 'Diagnose & Repair'), close = make('button', 'ap-link', 'Close');
+        diag.onclick = () => act({do: 'diagnose'});
         close.onclick = () => act({do: 'sheet'});
-        h.append(make('span', 'ap-sp'), close);
+        h.append(make('span', 'ap-sp'), diag, close);
         for (const [k, w] of v.sheet.items) dl.append(make('dt', '', k), make('dd', '', w));
         sheet.append(h, dl);
         parts.push(sheet);

@@ -206,6 +206,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lt-nam', action='store_true', help='Confirm the Helix has the NAM firmware.')
     parser.add_argument('--hx-nam', choices=HX_NAM_DEVICES, help='Confirm the device runs NAM A2 Lite on preset ID 555.')
+    parser.add_argument('--floor-reference', action='store_true', help='Run in safe Floor reference mode.')
     parser.add_argument('--hx-edit-source', type=Path, help='Local HX Edit 3.82 app, PKG or DMG')
     args = parser.parse_args()
     if not (args.lt_nam or args.hx_nam) and not dialog(

@@ -115,7 +115,7 @@ class NamSidebar:
         self.script, self.library, self.detached = script, library, detached
         self.trace = trace
         self.operation_started = None
-        self.exe = Path(exe or Path(__file__).with_name('NamLibrary.exe'))
+        self.exe = Path(exe or prepare_sidebar())
         self.action_handler = action_handler
         self.process_factory = process_factory
         self.process = None

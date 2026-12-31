@@ -894,7 +894,7 @@ def compare(now, floor, links_to=None):
     return out
 
 
-def unsent(sent, store, settings=None):
+def unsent_packs(sent, store, settings=None):
     """What the look chosen here needs that the last send from this PC did not put on the Floor (compare's structure:
     changed capture slots, the gear pictures, new scenes). Only Send to Floor puts pictures there."""
     return compare(packs_now(store, settings), record_packs(sent))
@@ -902,7 +902,7 @@ def unsent(sent, store, settings=None):
 
 # -- reading the Floor (floor_look.py status), kept in floor-seen.json
 
-WHYS = ('not-connected', 'unsupported', 'busy', 'no-developer-file', 'error')
+WHYS = ('not-connected', 'unsupported', 'busy', 'permission', 'no-developer-file', 'error')
 
 
 def seen_from_status(event, when=None):
@@ -941,6 +941,8 @@ def seen_from_status(event, when=None):
             why = 'unsupported'
         elif code == 'busy' or event.get('busy') or 'cannot claim' in low or 'in use' in low:
             why = 'busy'
+        elif code == 'permission' or 'errno 13' in low or 'access denied' in low or 'permission denied' in low or 'insufficient permissions' in low:
+            why = 'permission'
         elif code == 'not-connected' or any(w in low for w in ('no floor', 'not found', 'not connected', 'no device', 'no helix')):
             why = 'not-connected'
         else:
@@ -1505,6 +1507,46 @@ class FloorActions:
     def restarted(self):
         """Art packs' "Done" on its "Restart your Floor" note: the player turned the Floor off and on."""
         return floor_restarted(getattr(self.library, 'folder', None))
+
+    def diagnose_and_repair(self):
+        """1-click Diagnostics & Repair: verifies Floor tools, USB packages, HX Edit 3.82, auto-links .live.json if
+        found in Downloads/Desktop/app data, and reports USB permission or firmware mismatch hints."""
+        settings = _settings() if self.settings is None else self.settings
+        repaired = []
+        if live_json(settings) is None:
+            search_dirs = [Path.home() / 'Downloads', Path.home() / 'Desktop', ROOT,
+                           Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM']
+            candidates = []
+            for d in search_dirs:
+                if d.is_dir():
+                    candidates.extend(d.glob('*.live.json'))
+            candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            if candidates:
+                chosen = str(candidates[0])
+                if self.settings is not None:
+                    self.settings['floorLiveJson'] = chosen
+                else:
+                    from nam_catalog import save_setting
+                    save_setting('floorLiveJson', chosen)
+                repaired.append(f'linked {candidates[0].name}')
+        ready, missing = readiness(settings)
+        seen = load_seen(getattr(self.library, 'folder', None)) or {}
+        why = seen.get('why')
+        issues = list(missing)
+        if why == 'permission':
+            issues.append('USB access denied ([Errno 13]): close other Line 6 apps or run as Administrator')
+        elif why == 'unsupported':
+            issues.append('Firmware/build mismatch (fm_ptr): ensure .live.json matches the flashed firmware')
+        if repaired and not issues:
+            msg = 'Diagnostics OK — ' + ', '.join(repaired) + '.'
+        elif not issues:
+            msg = 'Diagnostics OK — tools, HX Edit 3.82 and .live.json are ready.'
+        else:
+            prefix = ('Repaired (' + ', '.join(repaired) + ') · ') if repaired else ''
+            msg = prefix + 'Issues: ' + ' | '.join(issues)
+        self.base = None
+        self.say(msg)
+        return {'ok': not issues, 'repaired': repaired, 'issues': issues, 'message': msg}
 
     def art_get(self, variant, download=None):
         """Get real-gear pictures ("named", "plain") or the full-size capture pictures ("captures"): the pack downloads on

@@ -31,6 +31,7 @@ APP_FILES = ('start-hx-edit-nam-macos.py', 'prepare_editor_macos.py', 'nam_catal
              'nam_inventory_macos.py', 'nam_inventory.py', 'nam_convert.py', 'nam_library.py', 'nam_light.py',
              'nam_macos.js', 'tone3000.py', 'tone_browser.py', 'tone_browser_macos.py', 'tone_card.html',
              'tone_macos.js', 'tone_preview.py', 'floor_send.py', 'floor_send_window.pyw', 'workbench.py',
+             'dsp_costs.py', 'focus_view.py', 'floor_store.py',
              'capture_icons.py')   # nam_library imports it; it reads nam_capture_icons/
 
 
@@ -44,7 +45,8 @@ def add_runtime(resources):
     shutil.copytree(source / 'lib', destination / 'lib', symlinks=True)
     python = destination / 'bin' / 'python3.13'
     run(python, '-m', 'pip', 'install', '--disable-pip-version-check', '--only-binary=:all:', '--retries', '0',
-        '--no-compile', '--no-deps', '--break-system-packages', 'frida==17.5.2', 'msgpack==1.2.4', 'pyusb==1.3.1')
+        '--no-compile', '--no-deps', '--break-system-packages', 'frida==17.5.2', 'msgpack==1.2.4', 'pyusb==1.3.1',
+        'libusb-package', 'numpy', 'pillow', 'sounddevice', 'soundfile')
     return python
 
 

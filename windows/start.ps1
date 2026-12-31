@@ -54,7 +54,7 @@ if ($ToneKey) {
   $entered = ''
   try {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-    $entered = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    $entered = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
     if ($entered -ceq 'DELETE') {
       Remove-Item -LiteralPath $KeyFile -Force -ErrorAction SilentlyContinue
       Write-Host 'Saved TONE3000 key removed. An environment key, if set, still takes precedence.'
