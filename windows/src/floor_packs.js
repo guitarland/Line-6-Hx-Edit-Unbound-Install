@@ -569,12 +569,14 @@
       foot.append(make('span', '', v.foot), make('span', 'ap-sp'), check, conn);
       parts.push(foot);
       if (v.sheet) {
-        const sheet = make('div', 'ap-sheet'), h = make('h4', '', v.sheet.title), dl = make('dl'), diag = make('button', 'ap-link', 'Diagnose & Repair'), close = make('button', 'ap-link', 'Close');
-        diag.onclick = () => act({do: 'diagnose'});
+        const sheet = make('div', 'ap-sheet'), h = make('h4', '', v.sheet.title), dl = make('dl'), close = make('button', 'ap-link', 'Close');
         close.onclick = () => act({do: 'sheet'});
-        h.append(make('span', 'ap-sp'), diag, close);
+        h.append(make('span', 'ap-sp'), close);
         for (const [k, w] of v.sheet.items) dl.append(make('dt', '', k), make('dd', '', w));
-        sheet.append(h, dl);
+        const diagBox = make('div', 'ap-act');
+        diagBox.style.marginTop = '12px';
+        diagBox.append(btn({do: 'diagnose', label: 'Diagnose & Repair (.live.json & USB)'}, false));
+        sheet.append(h, dl, diagBox);
         parts.push(sheet);
       }
       el.replaceChildren(...parts);

@@ -2,7 +2,7 @@
   <img src="images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
 </p>
 
-<h1 align="center">Line 6 HX Edit Unbound 1.1 &mdash; Windows &amp; macOS Installers</h1>
+<h1 align="center">Line 6 HX Edit Unbound 1.2 &mdash; Windows &amp; macOS Installers</h1>
 
 <p align="center">
   Installers, scripts, full source code, companion tools, and bilingual documentation (EN / FR) for <b>Windows</b> and <b>macOS</b> in two separate folders.
@@ -43,7 +43,29 @@
 | [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`39` screenshots + app icon). |
 
 > **Where to download prebuilt installers (`.exe` / `.zip` / `.dmg` / `.pkg`)?**  
-> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-1.1.0-macOS.dmg` / `.pkg`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/) (or via [`codemagic.yaml`](codemagic.yaml)).
+> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-1.2-macOS.dmg` / `.pkg`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/) (or via [`codemagic.yaml`](codemagic.yaml)).
+
+---
+
+## What's New in 1.2
+
+### 1-Click Diagnostics & `.live.json` Auto-Repair
+- Added a **Diagnose & Repair (`.live.json` & USB)** button inside **Art packs → Floor connection…** (`floor_packs.js` & `floor_send.py`, Windows & macOS).
+- Automatically checks Floor tools, USB packages, Line 6 HX Edit 3.82, and `.live.json`, searches `Downloads`, `Desktop`, the app directory, and `AppData` / `Application Support` for the newest `*.live.json` and links it automatically if missing, and surfaces clear `[Errno 13] Access denied` or firmware/`fm_ptr` mismatch guidance.
+
+### Windows & Core Fixes
+- **Inno Setup Python runtime (`windows/HX-Edit-Unbound.iss`)**: Fixed `tcl` library destination from `{app}\runtime\Lib` to `{app}\runtime\tcl` with `skipifsourcedoesntexist` so tkinter/dialog runtimes resolve cleanly.
+- **Sidebar / DSP Meter (`windows/src/nam_sidebar.py`)**: `NamSidebar` now uses `prepare_sidebar()` (which falls back to `%LOCALAPPDATA%\HX Edit NAM\bin`) instead of a hardcoded `Program Files` path.
+- **TONE3000 key input (`windows/start.ps1`)**: Trims leading/trailing whitespace on pasted `t3k_pub_...` keys before validation.
+- **Floor Send & USB status (`windows/src/floor_send.py`, `windows/src/floor_send_window.pyw`)**:
+  - Fixed duplicate `unsent()` definition that shadowed the `list[str]` helper used by `floor_state()` (renamed the pack-comparison helper to `unsent_packs()`).
+  - Fixed `--check` mode in `floor_send_window.pyw` overwriting non-busy errors (such as `[Errno 13] Access denied`) with `"Done"`.
+  - Classified `[Errno 13] Access denied` / `permission denied` / `insufficient permissions` as a dedicated `permission` error state in `seen_from_status()`.
+
+### macOS Fixes
+- **HX Edit resource detection (`macos/src/floor_send.py`)**: Added `/Applications/Line6/HX Edit.app/Contents/Resources` to `hx_edit_res()`.
+- **Safe mode flag (`macos/src/start-hx-edit-nam-macos.py`)**: Added `--floor-reference` CLI argument support for `start-macos.sh --safe`.
+- **Bundle & DMG (`macos/src/build-macos.py`, `macos/macos/build-macos-dmg.sh`, `codemagic.yaml`)**: Added `dsp_costs.py`, `focus_view.py`, `floor_store.py`, and Python packages (`libusb-package`, `numpy`, `pillow`, `sounddevice`, `soundfile`) to the macOS runtime, and unified installer version to `1.2`.
 
 ---
 

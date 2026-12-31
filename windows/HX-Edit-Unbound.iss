@@ -1,5 +1,5 @@
 #define MyAppName "HX Edit Unbound"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2"
 #define MyAppPublisher "HX Edit Unbound"
 #define MyAppExeName "HX-Edit-Unbound.exe"
 #ifndef PythonBase
