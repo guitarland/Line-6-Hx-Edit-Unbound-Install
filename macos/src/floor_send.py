@@ -1454,6 +1454,7 @@ class FloorActions:
         self.close_after = close_after
         self.art = None                   # {variant, done, total, phase, running, stop, count?, error?}
         self.base = None                  # the last floor_state (state() refreshes it; art_event reuses it)
+        self.last_diag = None             # {ok, repaired, issues, message} from last diagnose_and_repair()
 
     def state(self, fresh=True):
         """Art packs' state (packs_state, with the download's progress), or the last one with only the download new."""
@@ -1464,8 +1465,8 @@ class FloorActions:
             except (OSError, ValueError, SendError) as error:
                 self.base = {'error': str(error), 'rows': [], 'headline': {'key': 'error', 'message': str(error)}, 'chip': None,
                              'ready': False, 'missing': [], 'pending': False, 'art': art}
-            return dict(self.base)
-        base = dict(self.base, art=art)
+            return dict(self.base, diag=self.last_diag)
+        base = dict(self.base, art=art, diag=self.last_diag)
         if art and base.get('rows'):                 # (only the download's row moves between full readings)
             have = pack_state(self.settings)
             base['rows'] = [dict(row, pc=_pc_cell(row['id'][5:], have, art)) if row['id'] in ('real-named', 'real-plain') else
@@ -1546,8 +1547,9 @@ class FloorActions:
             prefix = ('Repaired (' + ', '.join(repaired) + ') · ') if repaired else ''
             msg = prefix + 'Issues: ' + ' | '.join(issues)
         self.base = None
+        self.last_diag = {'ok': not issues, 'repaired': repaired, 'issues': issues, 'message': msg}
         self.say(msg)
-        return {'ok': not issues, 'repaired': repaired, 'issues': issues, 'message': msg}
+        return dict(self.last_diag)
 
     def art_get(self, variant, download=None):
         """Get real-gear pictures ("named", "plain") or the full-size capture pictures ("captures"): the pack downloads on

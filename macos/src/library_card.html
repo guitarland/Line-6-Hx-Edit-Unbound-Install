@@ -2057,6 +2057,7 @@ $floorPacks
     else if (doing === 'artGet') host?.postMessage('artGet:' + more.variant);
     else if (doing === 'artStop') host?.postMessage('artStop');
     else if (doing === 'restarted') host?.postMessage('floorRestarted');
+    else if (doing === 'diagnose') host?.postMessage('floorDiagnose');
   };
   const showLookTab = tab => {
     q('#lookPanel').classList.toggle('packs', tab === 'packs');

@@ -407,7 +407,7 @@
       ['Firmware’s .live.json', c.live ? 'Found.' : 'Not found. It’s the small “.live.json” file the firmware builder gave you with your firmware (its “Developer file (.live.json)”). Only sending needs it, not reading; Update your Floor asks for it.'],
       ['Floor firmware', firmwareWords(c.firmware)],
       ['Last reading', !last ? 'None yet.' : when(last.at)[0].toUpperCase() + when(last.at).slice(1) + (last.why ? ' · ' + (why[last.why] || 'it failed') + '.' : ' · the Floor answered' + (VIA[last.via] || '') + '.')],
-    ]};
+    ], diag: s.diag || null};
   }
 
   // Which chip line, from the same state
@@ -577,6 +577,12 @@
         diagBox.style.marginTop = '12px';
         diagBox.append(btn({do: 'diagnose', label: 'Diagnose & Repair (.live.json & USB)'}, false));
         sheet.append(h, dl, diagBox);
+        if (v.sheet.diag && v.sheet.diag.message) {
+          const res = make('div', '');
+          res.style.marginTop = '8px';
+          res.append(status(v.sheet.diag.ok ? 'ok' : 'wait', v.sheet.diag.message));
+          sheet.append(res);
+        }
         parts.push(sheet);
       }
       el.replaceChildren(...parts);

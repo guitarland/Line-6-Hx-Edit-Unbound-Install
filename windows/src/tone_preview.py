@@ -1994,6 +1994,10 @@ class TonePreview:
                         floor_actions.art_stop()
                     elif command == 'floorRestarted' and self.library:
                         floor().restarted()
+                    elif command == 'floorDiagnose' and self.library:
+                        floor().diagnose_and_repair()
+                        if look_page:
+                            show_card()
                     elif command in ('level', 'levelOpen') and self.level:
                         try:
                             level_open()
