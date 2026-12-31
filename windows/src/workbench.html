@@ -1160,6 +1160,20 @@
   .lay-stage > .tool { display: none !important; }
   @media (max-height: 800px) { .lay-stage > .insp .card { padding: 10px 18px; gap: 8px; } .lay-stage > .insp .card h4 { font-size: 24px; }
                                .lay-stage .rail button { height: 40px; font-size: 10.5px; } .lay-stage .rail button svg { width: 16px; height: 16px; } .lay-stage .rail .sep { margin: 2px 8px; } }
+  .tnr { position: fixed; z-index: 60; inset: 56px 16px auto auto; width: min(360px, calc(100vw - 32px)); padding: 14px 16px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 40px rgb(0 0 0 / .5); display: grid; gap: 12px; }
+  .tnr[hidden] { display: none; }
+  .tnr-head { display: flex; justify-content: space-between; align-items: center; color: var(--dim); font-size: 12px; }
+  .tnr-head button { color: var(--dim); }
+  .tnr-head button:hover { color: var(--ink); }
+  .tnr-main { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .tnr-note { font: 700 64px/1 'Segoe UI Variable','Segoe UI',sans-serif; color: var(--ink); text-align: center; white-space: nowrap; }
+  .tnr-read { color: var(--dim); font-size: 13px; line-height: 1.5; white-space: pre-line; min-height: 60px; display: flex; align-items: center; }
+  .tnr-bar { position: relative; height: 8px; margin: 0 6px; border-radius: 4px; background: var(--raise2); }
+  .tnr-bar::after { content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--faint); }
+  .tnr-bar i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--ink); left: 50%; z-index: 1; }
+  .tnr-scale { display: flex; justify-content: space-between; margin: -6px 2px 0; color: var(--faint); font-size: 10.5px; }
+  .tnr select { width: 100%; background: var(--raise); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .icon.tuner-btn { width: auto; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -1180,6 +1194,7 @@
       <button class="icon" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3l3 3-3 3"/><path d="M13.5 6h-7a4 4 0 0 0 0 8H9"/></svg></button>
     </div>
     <span class="grow"></span>
+    <button class="icon tuner-btn" id="tuner" title="Tuner (microphone, or the Helix's USB input when the PC offers it)" aria-label="Tuner"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11a6 6 0 0 1 12 0"/><path d="M8 11 5.5 5.5"/><path d="M8 2v1.5"/></svg><span>Tuner</span></button>
     <div class="tempo num" id="tempo" title="The preset's tempo" hidden><span id="tempoValue"></span><small>bpm</small></div>
     <button class="metro" id="metro" aria-pressed="false" hidden></button>
     <div class="view" role="group" aria-label="View"><button class="on" aria-pressed="true">Editor</button><button id="toFocus" aria-pressed="false" title="Focus Mode: the selected block, large, in its scene">Focus</button></div>
@@ -6858,6 +6873,113 @@ function setDrawerWidth(width) { document.documentElement.style.setProperty('--d
   };
 })();
 addEventListener('resize', () => { setDrawerWidth(options.drawerWidth); cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (catalog && state && !view.full) drawChain(); syncTool(); }); });
+// Tuner: pitch of an audio input the PC offers (the Helix's USB input when it is listed), shown as note and cents.
+// The Floor's USB input has several channels: the loudest one is the one tuned.
+const tuner = (() => {
+  let box = null, stream = null, context = null, frame = 0;
+  const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const WINDOW = 2048;
+  const rmsOf = input => {
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    return Math.sqrt(sum / input.length);
+  };
+  // YIN: difference function, cumulative mean normalisation, first dip under the threshold.
+  const yin = (input, rate) => {
+    const tauMax = Math.min(1400, input.length - WINDOW), tauMin = Math.floor(rate / 1500);
+    const diff = new Float32Array(tauMax + 1);
+    let running = 0;
+    for (let tau = 1; tau <= tauMax; tau++) {
+      let sum = 0;
+      for (let i = 0; i < WINDOW; i++) { const delta = input[i] - input[i + tau]; sum += delta * delta; }
+      running += sum;
+      diff[tau] = running ? sum * tau / running : 1;
+    }
+    for (let tau = Math.max(2, tauMin); tau < tauMax; tau++) {
+      if (diff[tau] >= 0.15) continue;
+      while (tau + 1 < tauMax && diff[tau + 1] < diff[tau]) tau++;
+      const a = diff[tau - 1], b = diff[tau], c = diff[tau + 1], shift = (a - 2 * b + c) ? (a - c) / (2 * (a - 2 * b + c)) : 0;
+      const hz = rate / (tau + shift);
+      if (hz < 40 || hz > 1500) return null;
+      const midi = 69 + 12 * Math.log2(hz / 440), rounded = Math.round(midi);
+      return { name: NAMES[(rounded % 12 + 12) % 12], octave: Math.floor(rounded / 12) - 1, hz, cents: Math.round((midi - rounded) * 100) };
+    }
+    return null;
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (context) context.close();
+    stream = context = null;
+  };
+  const close = () => { stop(); if (box) box.hidden = true; $('tuner').setAttribute('aria-pressed', 'false'); };
+  const start = async (deviceId) => {
+    stop();
+    const note = box.querySelector('.tnr-note'), read = box.querySelector('.tnr-read'), needle = box.querySelector('.tnr-bar i'), pick = box.querySelector('select');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { read.textContent = 'No audio input available here'; return; }
+    try {
+      const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 8 } };
+      if (deviceId) audio.deviceId = { exact: deviceId };
+      stream = await navigator.mediaDevices.getUserMedia({ audio });
+    } catch (error) { read.textContent = 'Input refused or unavailable (' + (error && error.name || 'error') + ')'; return; }
+    if (!box || box.hidden) { stop(); return; }
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const helix = inputs.find(d => /helix|line 6/i.test(d.label));
+    const current = stream.getAudioTracks()[0].getSettings().deviceId;
+    if (!deviceId && helix && helix.deviceId !== current) { start(helix.deviceId); return; }
+    pick.replaceChildren(...inputs.map(d => Object.assign(document.createElement('option'), { value: d.deviceId, textContent: d.label || 'Audio input', selected: d.deviceId === (deviceId || current) })));
+    context = new AudioContext();
+    await context.resume();
+    const source = context.createMediaStreamSource(stream);
+    const channels = Math.max(1, Math.min(16, source.channelCount || stream.getAudioTracks()[0].getSettings().channelCount || 1));
+    const splitter = context.createChannelSplitter(channels);
+    source.connect(splitter);
+    const analysers = Array.from({ length: channels }, (_, i) => {
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 4096;
+      splitter.connect(analyser, i);
+      return analyser;
+    });
+    const buffers = analysers.map(() => new Float32Array(4096));
+    const tick = () => {
+      let loud = 0, level = 0;
+      analysers.forEach((analyser, i) => {
+        analyser.getFloatTimeDomainData(buffers[i]);
+        const rms = rmsOf(buffers[i]);
+        if (rms > level) { level = rms; loud = i; }
+      });
+      const found = level >= 0.003 ? yin(buffers[loud], context.sampleRate) : null;
+      const where = channels > 1 ? '\nch ' + (loud + 1) + '/' + channels : '';
+      if (found) {
+        note.textContent = found.name + found.octave;
+        read.textContent = found.hz.toFixed(1) + ' Hz\n' + (found.cents > 0 ? '+' : '') + found.cents + ' cents' + where;
+        note.style.color = Math.abs(found.cents) <= 5 ? '#d7ed65' : Math.abs(found.cents) <= 15 ? '#f0c94a' : '';
+        needle.style.left = (50 + Math.max(-50, Math.min(50, found.cents))) + '%';
+      } else {
+        note.textContent = '\u2014'; note.style.color = ''; needle.style.left = '50%';
+        read.textContent = level < 0.0003 ? 'No signal on this input' + where : 'Level ' + Math.round(20 * Math.log10(level)) + ' dB, play one note' + where;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+  };
+  const toggle = () => {
+    if (box && !box.hidden) { close(); return; }
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'tnr';
+      box.innerHTML = '<div class="tnr-head"><span>Tuner</span><button type="button" aria-label="Close the tuner">Close</button></div><div class="tnr-main"><div class="tnr-note">\u2014</div><div class="tnr-read"></div></div><div class="tnr-bar"><i></i></div><div class="tnr-scale"><span>-50</span><span>0</span><span>+50</span></div><select aria-label="Audio input"></select>';
+      box.querySelector('button').onclick = close;
+      box.querySelector('select').onchange = e => start(e.target.value);
+      document.body.append(box);
+    }
+    box.hidden = false;
+    $('tuner').setAttribute('aria-pressed', 'true');
+    start();
+  };
+  return { toggle, close };
+})();
+$('tuner').onclick = tuner.toggle;
 </script>
 </body>
 </html>
