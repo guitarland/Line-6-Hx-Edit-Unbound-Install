@@ -2,7 +2,7 @@
   <img src="images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
 </p>
 
-<h1 align="center">Line 6 HX Edit Unbound 1.2.0 &mdash; Windows &amp; macOS Installers</h1>
+<h1 align="center">Line 6 HX Edit Unbound 1.2 &mdash; Windows &amp; macOS Installers</h1>
 
 <p align="center">
   Installers, scripts, full source code, companion tools, and bilingual documentation (EN / FR) for <b>Windows</b> and <b>macOS</b> in two separate folders.
@@ -43,11 +43,11 @@
 | [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`39` screenshots + app icon). |
 
 > **Where to download prebuilt installers (`.exe` / `.zip` / `.dmg` / `.pkg`)?**  
-> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-1.2.0-macOS.dmg` / `.pkg`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/) (or via [`codemagic.yaml`](codemagic.yaml)).
+> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-1.2-macOS.dmg` / `.pkg`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/) (or via [`codemagic.yaml`](codemagic.yaml)).
 
 ---
 
-## What's New in 1.2.0
+## What's New in 1.2
 
 ### 1-Click Diagnostics & `.live.json` Auto-Repair
 - Added a **Diagnose & Repair (`.live.json` & USB)** button inside **Art packs → Floor connection…** (`floor_packs.js` & `floor_send.py`, Windows & macOS).
@@ -65,7 +65,7 @@
 ### macOS Fixes
 - **HX Edit resource detection (`macos/src/floor_send.py`)**: Added `/Applications/Line6/HX Edit.app/Contents/Resources` to `hx_edit_res()`.
 - **Safe mode flag (`macos/src/start-hx-edit-nam-macos.py`)**: Added `--floor-reference` CLI argument support for `start-macos.sh --safe`.
-- **Bundle & DMG (`macos/src/build-macos.py`, `macos/macos/build-macos-dmg.sh`, `codemagic.yaml`)**: Added `dsp_costs.py`, `focus_view.py`, `floor_store.py`, and Python packages (`libusb-package`, `numpy`, `pillow`, `sounddevice`, `soundfile`) to the macOS runtime, and unified installer version to `1.2.0`.
+- **Bundle & DMG (`macos/src/build-macos.py`, `macos/macos/build-macos-dmg.sh`, `codemagic.yaml`)**: Added `dsp_costs.py`, `focus_view.py`, `floor_store.py`, and Python packages (`libusb-package`, `numpy`, `pillow`, `sounddevice`, `soundfile`) to the macOS runtime, and unified installer version to `1.2`.
 
 ---
 
