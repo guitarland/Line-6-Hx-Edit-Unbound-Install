@@ -536,6 +536,10 @@ def catalog(resources, settings=None):
                 shelves.append({'name': str(folder.get('name') or '') if folder is not category else '', 'models': symbols})
         if shelves:
             lists.append({'name': name, 'tint': _tint(category.get('color')), 'folders': shelves})
+    nam_symbols = [s for s in NAM_ENGINES if s in models]
+    amp_group = next((g for g in lists if g['name'] == 'Amp'), None)
+    if amp_group is not None and nam_symbols and not any(f['name'] == 'NAM' for f in amp_group['folders']):
+        amp_group['folders'].append({'name': 'NAM', 'models': nam_symbols})
     capture_pictures = [_url(host, '{icon}.png').replace('%7Bicon%7D', '{icon}')
                         for host in ('capturesfull', 'captures') if host in folders]
     try:
