@@ -68,6 +68,8 @@ Source: "start.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "demo-workbench.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "install-nam-training.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "requirements-train.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "requirements-dev.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "docs\guide\HX-Edit-Unbound-Manual-EN.pdf"; DestDir: "{app}\docs"; Tasks: installmanual; Flags: ignoreversion
 Source: "src\*"; DestDir: "{app}\src"; Excludes: "__pycache__\*,build\*,*-old"; Flags: ignoreversion recursesubdirs createallsubdirs
