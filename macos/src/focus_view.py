@@ -530,7 +530,7 @@ def catalog(resources, settings=None):
             symbols = [entry['id'] for entry in folder.get('models') or []
                        if isinstance(entry, dict) and entry.get('id') in models and entry.get('name')
                        and not entry.get('hidden')       # HX Edit's own picker leaves these out
-                       and entry['id'] not in NAM_ENGINES and entry['id'] not in seen]
+                       and entry['id'] not in seen]
             seen.update(symbols)                           # (a model listed again under Stereo is the same model)
             if symbols:
                 shelves.append({'name': str(folder.get('name') or '') if folder is not category else '', 'models': symbols})
